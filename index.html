@@ -6913,7 +6913,8 @@ function PreboardCardTab({ user, pbClasses, pbExams }) {
         if (!examId || !subjects.length) return [];
         return sts.map(s => {
             let total = 0;
-            const complete = subjects.every(subj => {
+            const studentSubjects = pbSubjectsForStudent(subjects, sc, s.id);
+            const complete = (!['9','10','11','12'].includes(sc) || !!pbGetOptionalChoice(sc, s.id)) && studentSubjects.every(subj => {
                 const v = getPbSubjectTotal(examId, sc, ss, subj, s.id);
                 if (typeof v === 'number') total += v;
                 return v !== null;
@@ -6956,10 +6957,12 @@ function PreboardCardTab({ user, pbClasses, pbExams }) {
             const fname = `PreBoard_${(s.name || '').replace(/\s+/g, '_')}.png`;
             const file = new File([blob], fname, { type: 'image/png' });
             let total = 0;
-            subjects.forEach(subj => { const v = getPbSubjectTotal(examId, sc, ss, subj, s.id); if (typeof v === 'number')
+            const studentSubjects = pbSubjectsForStudent(subjects, sc, s.id);
+            studentSubjects.forEach(subj => { const v = getPbSubjectTotal(examId, sc, ss, subj, s.id); if (typeof v === 'number')
                 total += v; });
-            const pctVal = maxTotal ? Math.round((total / maxTotal) * 100) : 0;
-            const caption = bilingualWA('report', s, `🎓 ${exam?.name || 'Pre-Board'}\n📊 Total: ${total}/${maxTotal} (${pctVal}%)`);
+            const studentMaxTotal = studentSubjects.reduce((sum, subj) => sum + pbSubjectMax(subj), 0);
+            const pctVal = studentMaxTotal ? Math.round((total / studentMaxTotal) * 100) : 0;
+            const caption = bilingualWA('report', s, `🎓 ${exam?.name || 'Pre-Board'}\n📊 Total: ${total}/${studentMaxTotal} (${pctVal}%)`);
             if (!s.mobile) {
                 alert('Is student ka WhatsApp number save nahi hai. Pehle Students section mein number add karein.');
                 setBusy('');
