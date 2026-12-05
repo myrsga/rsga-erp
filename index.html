@@ -6580,19 +6580,24 @@ function PreboardSummary({ pbClasses, pbExams, user }) {
         if(!examId||!subjects.length) return [];
         return sts.map(s=>{
             let total=0;
+            const optionalChoice=pbGetOptionalChoice(sc,s.id);
             const per=subjects.map(subj=>{
-                const v=getPbSubjectTotal(examId,sc,ss,subj,s.id);
                 const max=pbSubjectMax(subj);
+                const excluded=PB_OPTIONAL_SUBJECTS.includes(subj.name)&&subj.name!==optionalChoice;
+                if(excluded) return {subj:subj.name,v:null,max,isFail:false,excluded:true};
+                const v=getPbSubjectTotal(examId,sc,ss,subj,s.id);
                 if(typeof v==='number') total+=v;
                 const isFail=v==='A'||(typeof v==='number'&&max>0&&pbPct(v,max)<PASS_PCT);
-                return {subj:subj.name,v,max,isFail};
+                return {subj:subj.name,v,max,isFail,excluded:false};
             });
-            const anyEntered=per.some(p=>p.v!==null);
-            const complete=pbIsComplete(per);
-            const pct=complete&&maxTotal>0?pbPct(total,maxTotal):null;
+            const requiredPer=per.filter(p=>!p.excluded);
+            const studentMaxTotal=requiredPer.reduce((sum,p)=>sum+p.max,0);
+            const anyEntered=requiredPer.some(p=>p.v!==null);
+            const complete=(!['9','10','11','12'].includes(sc)||!!optionalChoice)&&pbIsComplete(requiredPer);
+            const pct=complete&&studentMaxTotal>0?pbPct(total,studentMaxTotal):null;
             const failedSubjects=per.filter(p=>p.isFail).map(p=>p.subj);
             const result=!complete?'INCOMPLETE':per.some(p=>p.v==='A')?'ABSENT':failedSubjects.length?'NEEDS IMPROVEMENT':'PASS';
-            return {id:s.id,name:s.name,per,total,anyEntered,complete,pct,failedSubjects,result,isAtRisk:failedSubjects.length>0};
+            return {id:s.id,name:s.name,per,total,maxTotal:studentMaxTotal,optionalChoice,anyEntered,complete,pct,failedSubjects,result,isAtRisk:failedSubjects.length>0};
         }).filter(r=>r.anyEntered).sort((a,b)=>{
             if(a.complete!==b.complete) return a.complete?-1:1;
             return (b.total||0)-(a.total||0);
@@ -6608,7 +6613,7 @@ function PreboardSummary({ pbClasses, pbExams, user }) {
     },[completeRows]);
     const classStats=useMemo(()=>subjects.map(subj=>{
         const max=pbSubjectMax(subj);
-        const vals=rows.map(r=>r.per.find(p=>p.subj===subj.name)?.v).filter(v=>typeof v==='number');
+        const vals=rows.map(r=>r.per.find(p=>p.subj===subj.name)).filter(p=>p&&!p.excluded&&typeof p.v==='number').map(p=>p.v);
         const avgMarks=vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:null;
         const avgPct=avgMarks==null?null:pbRound2((avgMarks/max)*100);
         const highest=vals.length?Math.max(...vals):null;
@@ -6624,8 +6629,8 @@ function PreboardSummary({ pbClasses, pbExams, user }) {
     const exportResultExcel=()=>{ try{ _exportResultExcelRaw(); }catch(err){ console.error('Pre-Board Excel export failed:',err); alert('Excel error: '+(err&&err.message?err.message:err)); } };
     const _exportResultExcelRaw=()=>{
         if(!window.XLSX){alert('Excel library load nahi hui. Internet on karke dobara try karein.');return;}
-        const headers=['#','Name',...subjects.map(s=>`${s.name}\n(/${pbSubjectMax(s)})`),'Total','%','Grade','At Risk?'];
-        const dataRows=rows.map((r,i)=>[rankMap[r.id]||'',r.name,...r.per.map(p=>p.v==null?'':p.v),`${r.total}/${maxTotal}`,r.pct==null?'':Number(r.pct.toFixed(2)),r.pct==null?'':grade(r.pct,100).g,r.isAtRisk?'Risk':'No Risk']);
+        const headers=['#','Name','Optional Subject',...subjects.map(s=>`${s.name}\n(/${pbSubjectMax(s)})`),'Total','%','Grade','At Risk?'];
+        const dataRows=rows.map((r,i)=>[rankMap[r.id]||'',r.name,r.optionalChoice,...r.per.map(p=>p.excluded?'':(p.excluded?'':(p.v==null?'':p.v))),`${r.total}/${r.maxTotal}`,r.pct==null?'':Number(r.pct.toFixed(2)),r.pct==null?'':grade(r.pct,100).g,r.isAtRisk?'Risk':'No Risk']);
         const ws=XLSX.utils.aoa_to_sheet([
             ['R.S. GLOBAL ACADEMY'],
             [`Pre-Board Examination Result — ${examLabel} • Class ${sc}-${ss}`],
@@ -6696,7 +6701,7 @@ function PreboardSummary({ pbClasses, pbExams, user }) {
             subtitle:`Pre-Board Examination Result — ${examLabel} • Class ${sc}-${ss}`,
             meta:`Generated: ${fmtDate(tod())} • Pass criterion: ${PASS_PCT}% per subject • Percentage rounded to 2 decimals`,
             subjects:subjects.map(x=>({name:x.name,max:pbSubjectMax(x)})),
-            rows:rows.map(r=>({rank:rankMap[r.id]||'',name:r.name,vals:r.per.map(p=>p.v),total:`${r.total}/${maxTotal}`,pct:r.pct,grade:r.pct==null?'':grade(r.pct,100).g,risk:r.isAtRisk,riskText:r.failedSubjects.join(', ')})),
+            rows:rows.map(r=>({rank:rankMap[r.id]||'',name:r.name,vals:r.per.map(p=>p.excluded?null:p.v),total:`${r.total}/${r.maxTotal}`,pct:r.pct,grade:r.pct==null?'':grade(r.pct,100).g,risk:r.isAtRisk,riskText:r.failedSubjects.join(', ')})),
             stats:classStats.map(x=>({avg:x.avgMarks,hi:x.highest,lo:x.lowest})),
             overall:{avg:overallAvg,hi:highestOverall,lo:lowestOverall},
             gradeCounts,atRisk:atRiskCount});
@@ -6732,7 +6737,7 @@ function PreboardSummary({ pbClasses, pbExams, user }) {
         <tbody>${rows.map((r,i)=>{const pc=r.pct??0;const bg=pc>=75?'#67c27a':pc>=60?'#f7e889':pc>=45?'#f7b267':'#f76c6c';return `<tr>
           <td style="padding:6px;border:1px solid #b8b8b8;text-align:center">${rankMap[r.id]||''}</td>
           <td style="padding:6px;border:1px solid #b8b8b8;font-weight:600">${esc(r.name)}</td>
-          ${r.per.map(p=>`<td style="padding:6px;border:1px solid #b8b8b8;text-align:center;${p.isFail?'color:#dc2626;font-weight:700':''}">${p.v==null?'-':p.v}</td>`).join('')}
+          ${r.per.map(p=>`<td style="padding:6px;border:1px solid #b8b8b8;text-align:center;${p.isFail?'color:#dc2626;font-weight:700':''}">${p.excluded?'—':(p.v==null?'-':p.v)}</td>`).join('')}
           <td style="padding:6px;border:1px solid #b8b8b8;text-align:center;font-weight:700">${r.total}/${maxTotal}</td>
           <td style="padding:6px;border:1px solid #b8b8b8;text-align:center;font-weight:700;background:${bg}">${r.pct==null?'-':r.pct.toFixed(2)+'%'}</td>
           <td style="padding:6px;border:1px solid #b8b8b8;text-align:center;font-weight:700">${r.pct==null?'-':grade(r.pct,100).g}</td>
