@@ -1735,7 +1735,7 @@ const seedPreboardClass10 = () => {
     return cfg;
 };
 const PB_OPTIONAL_SUBJECTS = ['Painting', 'IT'];
-const pbOptionalChoiceKey = (cls, studentId) => `pb_optional_subject_${cls}_${studentId}`;
+const pbOptionalChoiceKey = (cls, studentId) => `pb_optional_subject_${studentId}`;
 const pbGetOptionalChoice = (cls, studentId) => {
     const choice = DB.get(pbOptionalChoiceKey(cls, studentId), '');
     return PB_OPTIONAL_SUBJECTS.includes(choice) ? choice : '';
