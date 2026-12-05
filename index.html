@@ -1734,6 +1734,52 @@ const seedPreboardClass10 = () => {
     }
     return cfg;
 };
+const PB_OPTIONAL_SUBJECTS = ['Painting', 'IT'];
+const pbOptionalChoiceKey = (cls, studentId) => `pb_optional_subject_${cls}_${studentId}`;
+const pbGetOptionalChoice = (cls, studentId) => {
+    const choice = DB.get(pbOptionalChoiceKey(cls, studentId), '');
+    return PB_OPTIONAL_SUBJECTS.includes(choice) ? choice : '';
+};
+const pbSaveOptionalChoice = (cls, studentId, choice) => {
+    if (!PB_OPTIONAL_SUBJECTS.includes(choice)) return false;
+    const key = pbOptionalChoiceKey(cls, studentId);
+    const existing = DB.get(key, '');
+    if (existing) return existing === choice;
+    DB.set(key, choice);
+    return true;
+};
+const pbSubjectsForStudent = (subjects, cls, studentId) => {
+    const choice = pbGetOptionalChoice(cls, studentId);
+    return subjects.filter(subj => !PB_OPTIONAL_SUBJECTS.includes(subj.name) || subj.name === choice);
+};
+const seedPreboardOptionalSubjects = () => {
+    const cfg = getPreboardClasses();
+    let changed = false;
+    ['9', '10', '11', '12'].forEach(cls => {
+        cfg[cls] = cfg[cls] || { subjects: [] };
+        cfg[cls].subjects = Array.isArray(cfg[cls].subjects) ? cfg[cls].subjects : [];
+        const definitions = [
+            { name: 'Painting', split: true, parts: [{ name: 'Theory', max: 30 }, { name: 'Practical', max: 70 }], optionalGroup: 'Painting-IT' },
+            { name: 'IT', split: true, parts: [{ name: 'Theory', max: 50 }, { name: 'Practical', max: 50 }], optionalGroup: 'Painting-IT' }
+        ];
+        definitions.forEach(def => {
+            const existing = cfg[cls].subjects.find(x => x.name === def.name);
+            if (!existing) {
+                cfg[cls].subjects.push(def);
+                changed = true;
+            } else if (existing.optionalGroup !== 'Painting-IT' || !existing.split ||
+                JSON.stringify((existing.parts || []).map(p => [p.name, Number(p.max)])) !== JSON.stringify(def.parts.map(p => [p.name, p.max]))) {
+                existing.split = true;
+                existing.parts = def.parts.map(p => ({ ...p }));
+                existing.optionalGroup = 'Painting-IT';
+                delete existing.max;
+                changed = true;
+            }
+        });
+    });
+    if (changed) savePreboardClasses(cfg);
+    return cfg;
+};
 const pbSubjectMax = (subj) => subj.split ? (subj.parts || []).reduce((a, p) => a + (parseFloat(p.max) || 0), 0) : (parseFloat(subj.max) || 0);
 const pbRound2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
 const pbPct = (obtained, max) => max > 0 ? pbRound2((Number(obtained) / Number(max)) * 100) : 0;
@@ -6986,7 +7032,7 @@ function PreboardCardTab({ user, pbClasses, pbExams }) {
         })()));
 }
 function PreBoard({ user }) {
-    useEffect(() => { seedPreboardClass10(); }, []);
+    useEffect(() => { seedPreboardClass10(); seedPreboardOptionalSubjects(); }, []);
     const [cfgVer, setCfgVer] = useState(0);
     const bump = () => setCfgVer(v => v + 1);
     const pbClasses = useMemo(() => getPreboardClasses(), [cfgVer]);
