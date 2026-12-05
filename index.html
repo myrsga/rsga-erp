@@ -7049,7 +7049,7 @@ function PreboardCardTab({ user, pbClasses, pbExams }) {
         })()));
 }
 function PreBoard({ user }) {
-    useEffect(() => { seedPreboardClass10(); seedPreboardOptionalSubjects(); }, []);
+    useEffect(() => { seedPreboardClass10(); seedPreboardOptionalSubjects(); setCfgVer(v => v + 1); }, []);
     const [cfgVer, setCfgVer] = useState(0);
     const bump = () => setCfgVer(v => v + 1);
     const pbClasses = useMemo(() => getPreboardClasses(), [cfgVer]);
