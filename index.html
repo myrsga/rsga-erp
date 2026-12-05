@@ -6703,7 +6703,7 @@ function PreboardSummary({ pbClasses, pbExams, user }) {
         const esc=v=>String(v??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
         const w=window.open('','_blank','width=1200,height=850');
         if(!w){alert('Popup blocked. Browser mein popups allow karein.');return;}
-        const tableRows=rows.map((r,i)=>`<tr><td>${rankMap[r.id]||''}</td><td class="name">${esc(r.name)}</td>${r.per.map(p=>`<td>${p.excluded?'':(p.v==null?'':p.v)}</td>`).join('')}<td>${r.total}/${r.maxTotal}</td><td class="pct ${r.pct>=75?'g':r.pct>=60?'y':r.pct>=45?'o':'r'}">${r.pct==null?'':r.pct.toFixed(2)}%</td><td class="grade">${r.pct==null?'':grade(r.pct,100).g}</td><td>${r.isAtRisk?'Risk':'No Risk'}</td></tr>`).join('');
+        const tableRows=rows.map((r,i)=>`<tr><td>${rankMap[r.id]||''}</td><td class="name">${esc(r.name)}</td><td>${esc(r.optionalChoice||'Not selected')}</td>${r.per.map(p=>`<td>${p.excluded?'':(p.v==null?'':p.v)}</td>`).join('')}<td>${r.total}/${r.maxTotal}</td><td class="pct ${r.pct>=75?'g':r.pct>=60?'y':r.pct>=45?'o':'r'}">${r.pct==null?'':r.pct.toFixed(2)}%</td><td class="grade">${r.pct==null?'':grade(r.pct,100).g}</td><td>${r.isAtRisk?'Risk':'No Risk'}</td></tr>`).join('');
         const summaryHeads=classStats.map(s=>`<th>${esc(s.name)}</th>`).join('');
         const summaryRows=`<tr><th>Class Average</th>${classStats.map(s=>`<td>${s.avgMarks==null?'':s.avgMarks.toFixed(2)}</td>`).join('')}<td>${overallAvg==null?'':overallAvg.toFixed(2)}%</td></tr><tr><th>Highest Marks</th>${classStats.map(s=>`<td>${s.highest==null?'':s.highest.toFixed(2)}</td>`).join('')}<td>${highestOverall==null?'':highestOverall.toFixed(2)}%</td></tr><tr><th>Lowest Marks</th>${classStats.map(s=>`<td>${s.lowest==null?'':s.lowest.toFixed(2)}</td>`).join('')}<td>${lowestOverall==null?'':lowestOverall.toFixed(2)}%</td></tr>`;
         const grades=gradeCounts.map(g=>`<tr><th>Grade ${g.grade}</th><td>${g.count}</td></tr>`).join('');
@@ -6731,7 +6731,7 @@ function PreboardSummary({ pbClasses, pbExams, user }) {
           <td style="padding:6px;border:1px solid #b8b8b8;text-align:center">${rankMap[r.id]||''}</td>
           <td style="padding:6px;border:1px solid #b8b8b8;font-weight:600">${esc(r.name)}</td>
           ${r.per.map(p=>`<td style="padding:6px;border:1px solid #b8b8b8;text-align:center;${p.isFail?'color:#dc2626;font-weight:700':''}">${p.excluded?'—':(p.v==null?'-':p.v)}</td>`).join('')}
-          <td style="padding:6px;border:1px solid #b8b8b8;text-align:center;font-weight:700">${r.total}/${maxTotal}</td>
+          <td style="padding:6px;border:1px solid #b8b8b8;text-align:center;font-weight:700">${r.total}/${r.maxTotal}</td>
           <td style="padding:6px;border:1px solid #b8b8b8;text-align:center;font-weight:700;background:${bg}">${r.pct==null?'-':r.pct.toFixed(2)+'%'}</td>
           <td style="padding:6px;border:1px solid #b8b8b8;text-align:center;font-weight:700">${r.pct==null?'-':grade(r.pct,100).g}</td>
           <td style="padding:6px;border:1px solid #b8b8b8;text-align:center">${r.isAtRisk?'Risk':'No Risk'}</td>
@@ -6789,7 +6789,7 @@ function PreboardCardBody({ id, school, exam, cls, sec, s, subjects, examId, rk 
             }) : null
         });
     });
-    const complete = rowsFlat.every(r => r.obtained !== '-');
+    const complete = (!['9','10','11','12'].includes(cls) || !!pbGetOptionalChoice(cls, s.id)) && rowsFlat.every(r => r.obtained !== '-');
     const pctVal = complete && maxTotal ? pbPct(total, maxTotal) : null;
     const gr = pctVal == null ? null : grade(pctVal, 100);
     const division = !complete || anyAbsentOverall ? '—' : pctVal >= 60 ? 'First Division' : pctVal >= 45 ? 'Second Division' : pctVal >= 33 ? 'Third Division' : '—';
@@ -6811,6 +6811,7 @@ function PreboardCardBody({ id, school, exam, cls, sec, s, subjects, examId, rk 
                     React.createElement("div", { style: { fontSize: '10px', fontWeight: '800', color: '#92400e', marginBottom: '6px', letterSpacing: '.4px' } }, "CANDIDATE"),
                     React.createElement("div", { style: { fontWeight: '800', fontSize: '16px', color: '#1F3864' } }, s.name),
                     React.createElement("div", { style: { fontSize: '12px', color: '#64748b', marginTop: '2px' } },
+                        ['9','10','11','12'].includes(cls) ? `Optional Subject: ${pbGetOptionalChoice(cls, s.id) || 'Not selected'}` : '',
                         "Class: ",
                         React.createElement("b", null,
                             cls,
