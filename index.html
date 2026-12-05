@@ -1767,14 +1767,7 @@ const seedPreboardOptionalSubjects = () => {
             if (!existing) {
                 cfg[cls].subjects.push(def);
                 changed = true;
-            } else if (existing.optionalGroup !== 'Painting-IT' || !existing.split ||
-                JSON.stringify((existing.parts || []).map(p => [p.name, Number(p.max)])) !== JSON.stringify(def.parts.map(p => [p.name, p.max]))) {
-                existing.split = true;
-                existing.parts = def.parts.map(p => ({ ...p }));
-                existing.optionalGroup = 'Painting-IT';
-                delete existing.max;
-                changed = true;
-            }
+            } // Existing subjects are preserved exactly; never rewrite their marks structure.
         });
     });
     if (changed) savePreboardClasses(cfg);
