@@ -6774,6 +6774,7 @@ function PreboardSummary({ pbClasses, pbExams, user }) {
     );
 }
 function PreboardCardBody({ id, school, exam, cls, sec, s, subjects, examId, rk }) {
+    subjects = pbSubjectsForStudent(subjects, cls, s.id);
     const rowsFlat = [];
     let total = 0, maxTotal = 0, anyAbsentOverall = false, belowPassCount = 0;
     subjects.forEach(subj => {
