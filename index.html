@@ -1252,8 +1252,11 @@ const rsgaDownloadResultPdf = (o) => {
     const hdrBg = white ? [255, 255, 255] : NAVY, hdrFg = white ? BLACK : [255, 255, 255];
     const secColor = white ? BLACK : NAVY;
     const nSub = o.subjects.length;
-    const subW = (TW - 8 - 40 - 22 - 18 - 13 - 44) / nSub;
-    const colW = [8, 40, ...o.subjects.map(() => subW), 22, 18, 13, 44];
+    const showOptional = o.showOptionalSubject === true;
+    const subjectStart = 2 + (showOptional ? 1 : 0);
+    const optionalW = showOptional ? 20 : 0;
+    const subW = (TW - 8 - 40 - optionalW - 22 - 18 - 13 - 44) / nSub;
+    const colW = [8, 40, ...(showOptional ? [optionalW] : []), ...o.subjects.map(() => subW), 22, 18, 13, 44];
     const headerH = 9;
     // ---- heading ----
     let y = M + (white ? 8 : 6);
@@ -1263,9 +1266,9 @@ const rsgaDownloadResultPdf = (o) => {
     y += 3.5;
     const drawHeader = (yy) => {
         let x = M;
-        const names = ['#', 'Name', ...o.subjects.map(s => s.name), 'Total', '%', 'Grade', 'At Risk?'];
+        const names = ['#', 'Name', ...(showOptional ? ['Optional'] : []), ...o.subjects.map(s => s.name), 'Total', '%', 'Grade', 'At Risk?'];
         names.forEach((n, i) => {
-            const w = colW[i], sj = (i >= 2 && i < 2 + nSub) ? o.subjects[i - 2] : null;
+            const w = colW[i], sj = (i >= subjectStart && i < subjectStart + nSub) ? o.subjects[i - subjectStart] : null;
             if (sj) {
                 cell(x, yy, w, headerH, '', { bg: hdrBg });
                 txt(n, x + w / 2, yy + 3.9, 7.5, true, hdrFg); txt('(/' + sj.max + ')', x + w / 2, yy + 7.2, 6, false, hdrFg);
@@ -1285,13 +1288,14 @@ const rsgaDownloadResultPdf = (o) => {
         let x = M;
         const put = (k, text, op) => { cell(x, y, colW[k], rowH, text, { size: rfs, ...op }); x += colW[k]; };
         put(0, r.rank, { bg: alt }); put(1, r.name, { bg: alt, align: 'left' });
-        r.vals.forEach((v, k) => put(2 + k, v == null ? '' : v, { bg: alt }));
-        put(2 + nSub, r.total, { bg: alt });
-        put(3 + nSub, r.pct == null ? '' : r.pct.toFixed(2) + '%', { bg: white || r.pct == null ? null : pctRgb(r.pct) });
+        if (showOptional) put(2, r.optionalSubject || '', { bg: alt });
+        r.vals.forEach((v, k) => put(subjectStart + k, v == null ? '' : v, { bg: alt }));
+        put(subjectStart + nSub, r.total, { bg: alt });
+        put(subjectStart + nSub + 1, r.pct == null ? '' : r.pct.toFixed(2) + '%', { bg: white || r.pct == null ? null : pctRgb(r.pct) });
         const gc = GR[r.grade];
-        put(4 + nSub, r.grade, { bold: true, bg: white || !gc ? null : gc[0], fg: white || !gc ? BLACK : gc[1] });
-        if (r.risk) put(5 + nSub, 'YES (' + r.riskText + ')', { bold: true, bg: white ? null : [255, 199, 206], fg: white ? BLACK : [156, 0, 6] });
-        else put(5 + nSub, 'No Risk', {});
+        put(subjectStart + nSub + 2, r.grade, { bold: true, bg: white || !gc ? null : gc[0], fg: white || !gc ? BLACK : gc[1] });
+        if (r.risk) put(subjectStart + nSub + 3, 'YES (' + r.riskText + ')', { bold: true, bg: white ? null : [255, 199, 206], fg: white ? BLACK : [156, 0, 6] });
+        else put(subjectStart + nSub + 3, 'No Risk', {});
         y += rowH;
     });
     // ---- page 2: summary + distribution ----
@@ -6694,8 +6698,9 @@ function PreboardSummary({ pbClasses, pbExams, user }) {
             subtitle:`Pre-Board Examination Result — ${examLabel} • Class ${sc}-${ss}`,
             meta:`Generated: ${fmtDate(tod())} • Pass criterion: ${PASS_PCT}% per subject • Percentage rounded to 2 decimals`,
             subjects:subjects.map(x=>({name:x.name,max:pbSubjectMax(x)})),
-            rows:rows.map(r=>({rank:rankMap[r.id]||'',name:r.name,vals:r.per.map(p=>p.excluded?null:p.v),total:`${r.total}/${r.maxTotal}`,pct:r.pct,grade:r.pct==null?'':grade(r.pct,100).g,risk:r.isAtRisk,riskText:r.failedSubjects.join(', ')})),
+            rows:rows.map(r=>({rank:rankMap[r.id]||'',name:r.name,optionalSubject:r.optionalChoice||'Not selected',vals:r.per.map(p=>p.excluded?null:p.v),total:`${r.total}/${r.maxTotal}`,pct:r.pct,grade:r.pct==null?'':grade(r.pct,100).g,risk:r.isAtRisk,riskText:r.failedSubjects.join(', ')})),
             stats:classStats.map(x=>({avg:x.avgMarks,hi:x.highest,lo:x.lowest})),
+            showOptionalSubject:true,
             overall:{avg:overallAvg,hi:highestOverall,lo:lowestOverall},
             gradeCounts,atRisk:atRiskCount});
     };
