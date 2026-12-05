@@ -6402,8 +6402,8 @@ function PreboardEntry({ user, pbClasses, pbExams }) {
             else
                 colDefs.push({ header: `${su.name} (/${su.max})`, su, part: null });
         });
-        const headers = ['Sr No', 'Student Name', ...colDefs.map(c => c.header)];
-        const rows = sts.map((s, i) => [i + 1, s.name, ...colDefs.map(c => getValFor(c.su, s.id, c.part?.name))]);
+        const headers = ['Sr No', 'Student Name', 'Optional Subject (Painting/IT)', ...colDefs.map(c => c.header)];
+        const rows = sts.map((s, i) => [i + 1, s.name, pbGetOptionalChoice(sc, s.id), ...colDefs.map(c => PB_OPTIONAL_SUBJECTS.includes(c.su.name) && pbGetOptionalChoice(sc, s.id) !== c.su.name ? '' : getValFor(c.su, s.id, c.part?.name))]);
         const ws = XLSX.utils.aoa_to_sheet([headers, ...rows]);
         ws['!cols'] = [{ wch: 6 }, { wch: 26 }, ...colDefs.map(() => ({ wch: 18 }))];
         const wb = XLSX.utils.book_new();
@@ -6432,6 +6432,12 @@ function PreboardEntry({ user, pbClasses, pbExams }) {
                     return { row, stu, nm };
                 });
                 const skippedNames = resolved.filter(r => !r.stu && r.nm).length;
+                const optionalCol = Object.keys(raw[0]).find(k => norm(k).includes('optionalsubject'));
+                if (optionalCol) resolved.forEach(({ row, stu }) => {
+                    if (!stu) return;
+                    const choice = String(row[optionalCol] || '').trim();
+                    if (PB_OPTIONAL_SUBJECTS.includes(choice)) pbSaveOptionalChoice(sc, stu.id, choice);
+                });
                 const readNum = (v, max) => {
                     v = String(v).trim();
                     if (v === '')
@@ -6458,6 +6464,7 @@ function PreboardEntry({ user, pbClasses, pbExams }) {
                         resolved.forEach(({ row, stu }) => {
                             if (!stu)
                                 return;
+                            if (PB_OPTIONAL_SUBJECTS.includes(su.name) && pbGetOptionalChoice(sc, stu.id) !== su.name) return;
                             const r = readNum(row[colName], max);
                             if (r === undefined)
                                 return; // khaali cell — is student ka is subject mein purana value as-is rahega
@@ -6536,7 +6543,8 @@ function PreboardEntry({ user, pbClasses, pbExams }) {
                 sts.map((s, i) => (React.createElement("div", { key: `${s.id}_${examId}_${subjName}`, style: { display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 12px', background: '#f8fafc', border: '1.5px solid #e2e8f0', borderRadius: '9px', flexWrap: 'wrap' } },
                     React.createElement("span", { style: { width: '22px', height: '22px', borderRadius: '50%', background: 'var(--navy)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '10px', fontWeight: '700', color: '#fff', flexShrink: 0 } }, i + 1),
                     React.createElement("span", { style: { flex: 1, fontSize: '12px', fontWeight: '600', minWidth: '110px' } }, s.name),
-                    subj.split ? subj.parts.map(p => (React.createElement("div", { key: p.name, style: { display: 'flex', alignItems: 'center', gap: '4px' } },
+                    ['9','10','11','12'].includes(sc) && React.createElement("select", { className: "select", style: { width: '145px', fontSize: '11px' }, value: pbGetOptionalChoice(sc, s.id), disabled: !!pbGetOptionalChoice(sc, s.id), onChange: e => { const ok = pbSaveOptionalChoice(sc, s.id, e.target.value); if (!ok) alert('Optional subject is already locked for this student.'); setPbBump(b => b + 1); } }, React.createElement("option", { value: "" }, "Choose Painting / IT"), React.createElement("option", { value: "Painting" }, "Painting"), React.createElement("option", { value: "IT" }, "IT")),
+                    PB_OPTIONAL_SUBJECTS.includes(subj.name) && pbGetOptionalChoice(sc, s.id) !== subj.name ? React.createElement("span", { style: { fontSize: '11px', color: '#b45309' } }, pbGetOptionalChoice(sc, s.id) ? `Selected: ${pbGetOptionalChoice(sc, s.id)}` : 'Choose optional subject first') : (subj.split ? subj.parts.map(p => (React.createElement("div", { key: p.name, style: { display: 'flex', alignItems: 'center', gap: '4px' } },
                         React.createElement("span", { style: { fontSize: '10px', color: '#64748b' } }, p.name),
                         React.createElement("input", { className: "mi", defaultValue: getVal(s.id, p.name), onChange: e => setVal(s.id, e.target.value, p.name), placeholder: "--", style: { width: '42px' } })))) : (React.createElement("input", { className: "mi", defaultValue: getVal(s.id), onChange: e => setVal(s.id, e.target.value), placeholder: "--", style: { width: '50px' } }))))),
                 sts.length === 0 && React.createElement("div", { className: "nodata" },
