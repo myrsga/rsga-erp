@@ -1252,8 +1252,11 @@ const rsgaDownloadResultPdf = (o) => {
     const hdrBg = white ? [255, 255, 255] : NAVY, hdrFg = white ? BLACK : [255, 255, 255];
     const secColor = white ? BLACK : NAVY;
     const nSub = o.subjects.length;
-    const subW = (TW - 8 - 40 - 22 - 18 - 13 - 44) / nSub;
-    const colW = [8, 40, ...o.subjects.map(() => subW), 22, 18, 13, 44];
+    const showOptional = o.showOptionalSubject === true;
+    const subjectStart = 2 + (showOptional ? 1 : 0);
+    const optionalW = showOptional ? 20 : 0;
+    const subW = (TW - 8 - 40 - optionalW - 22 - 18 - 13 - 44) / nSub;
+    const colW = [8, 40, ...(showOptional ? [optionalW] : []), ...o.subjects.map(() => subW), 22, 18, 13, 44];
     const headerH = 9;
     // ---- heading ----
     let y = M + (white ? 8 : 6);
@@ -1263,9 +1266,9 @@ const rsgaDownloadResultPdf = (o) => {
     y += 3.5;
     const drawHeader = (yy) => {
         let x = M;
-        const names = ['#', 'Name', ...o.subjects.map(s => s.name), 'Total', '%', 'Grade', 'At Risk?'];
+        const names = ['#', 'Name', ...(showOptional ? ['Optional'] : []), ...o.subjects.map(s => s.name), 'Total', '%', 'Grade', 'At Risk?'];
         names.forEach((n, i) => {
-            const w = colW[i], sj = (i >= 2 && i < 2 + nSub) ? o.subjects[i - 2] : null;
+            const w = colW[i], sj = (i >= subjectStart && i < subjectStart + nSub) ? o.subjects[i - subjectStart] : null;
             if (sj) {
                 cell(x, yy, w, headerH, '', { bg: hdrBg });
                 txt(n, x + w / 2, yy + 3.9, 7.5, true, hdrFg); txt('(/' + sj.max + ')', x + w / 2, yy + 7.2, 6, false, hdrFg);
@@ -1285,13 +1288,14 @@ const rsgaDownloadResultPdf = (o) => {
         let x = M;
         const put = (k, text, op) => { cell(x, y, colW[k], rowH, text, { size: rfs, ...op }); x += colW[k]; };
         put(0, r.rank, { bg: alt }); put(1, r.name, { bg: alt, align: 'left' });
-        r.vals.forEach((v, k) => put(2 + k, v == null ? '' : v, { bg: alt }));
-        put(2 + nSub, r.total, { bg: alt });
-        put(3 + nSub, r.pct == null ? '' : r.pct.toFixed(2) + '%', { bg: white || r.pct == null ? null : pctRgb(r.pct) });
+        if (showOptional) put(2, r.optionalSubject || '', { bg: alt });
+        r.vals.forEach((v, k) => put(subjectStart + k, v == null ? '' : v, { bg: alt }));
+        put(subjectStart + nSub, r.total, { bg: alt });
+        put(subjectStart + nSub + 1, r.pct == null ? '' : r.pct.toFixed(2) + '%', { bg: white || r.pct == null ? null : pctRgb(r.pct) });
         const gc = GR[r.grade];
-        put(4 + nSub, r.grade, { bold: true, bg: white || !gc ? null : gc[0], fg: white || !gc ? BLACK : gc[1] });
-        if (r.risk) put(5 + nSub, 'YES (' + r.riskText + ')', { bold: true, bg: white ? null : [255, 199, 206], fg: white ? BLACK : [156, 0, 6] });
-        else put(5 + nSub, 'No Risk', {});
+        put(subjectStart + nSub + 2, r.grade, { bold: true, bg: white || !gc ? null : gc[0], fg: white || !gc ? BLACK : gc[1] });
+        if (r.risk) put(subjectStart + nSub + 3, 'YES (' + r.riskText + ')', { bold: true, bg: white ? null : [255, 199, 206], fg: white ? BLACK : [156, 0, 6] });
+        else put(subjectStart + nSub + 3, 'No Risk', {});
         y += rowH;
     });
     // ---- page 2: summary + distribution ----
@@ -1732,6 +1736,45 @@ const seedPreboardClass10 = () => {
             ] };
         savePreboardClasses(cfg);
     }
+    return cfg;
+};
+const PB_OPTIONAL_SUBJECTS = ['Painting', 'IT'];
+const pbOptionalChoiceKey = (cls, studentId) => `pb_optional_subject_${studentId}`;
+const pbGetOptionalChoice = (cls, studentId) => {
+    const choice = DB.get(pbOptionalChoiceKey(cls, studentId), '');
+    return PB_OPTIONAL_SUBJECTS.includes(choice) ? choice : '';
+};
+const pbSaveOptionalChoice = (cls, studentId, choice) => {
+    if (!PB_OPTIONAL_SUBJECTS.includes(choice)) return false;
+    const key = pbOptionalChoiceKey(cls, studentId);
+    const existing = DB.get(key, '');
+    if (existing) return existing === choice;
+    DB.set(key, choice);
+    return true;
+};
+const pbSubjectsForStudent = (subjects, cls, studentId) => {
+    const choice = pbGetOptionalChoice(cls, studentId);
+    return subjects.filter(subj => !PB_OPTIONAL_SUBJECTS.includes(subj.name) || subj.name === choice);
+};
+const seedPreboardOptionalSubjects = () => {
+    const cfg = getPreboardClasses();
+    let changed = false;
+    ['9', '10', '11', '12'].forEach(cls => {
+        cfg[cls] = cfg[cls] || { subjects: [] };
+        cfg[cls].subjects = Array.isArray(cfg[cls].subjects) ? cfg[cls].subjects : [];
+        const definitions = [
+            { name: 'Painting', split: true, parts: [{ name: 'Theory', max: 30 }, { name: 'Practical', max: 70 }], optionalGroup: 'Painting-IT' },
+            { name: 'IT', split: true, parts: [{ name: 'Theory', max: 50 }, { name: 'Practical', max: 50 }], optionalGroup: 'Painting-IT' }
+        ];
+        definitions.forEach(def => {
+            const existing = cfg[cls].subjects.find(x => x.name === def.name);
+            if (!existing) {
+                cfg[cls].subjects.push(def);
+                changed = true;
+            } // Existing subjects are preserved exactly; never rewrite their marks structure.
+        });
+    });
+    if (changed) savePreboardClasses(cfg);
     return cfg;
 };
 const pbSubjectMax = (subj) => subj.split ? (subj.parts || []).reduce((a, p) => a + (parseFloat(p.max) || 0), 0) : (parseFloat(subj.max) || 0);
@@ -6356,8 +6399,8 @@ function PreboardEntry({ user, pbClasses, pbExams }) {
             else
                 colDefs.push({ header: `${su.name} (/${su.max})`, su, part: null });
         });
-        const headers = ['Sr No', 'Student Name', ...colDefs.map(c => c.header)];
-        const rows = sts.map((s, i) => [i + 1, s.name, ...colDefs.map(c => getValFor(c.su, s.id, c.part?.name))]);
+        const headers = ['Sr No', 'Student Name', 'Optional Subject (Painting/IT)', ...colDefs.map(c => c.header)];
+        const rows = sts.map((s, i) => [i + 1, s.name, pbGetOptionalChoice(sc, s.id), ...colDefs.map(c => PB_OPTIONAL_SUBJECTS.includes(c.su.name) && pbGetOptionalChoice(sc, s.id) !== c.su.name ? '' : getValFor(c.su, s.id, c.part?.name))]);
         const ws = XLSX.utils.aoa_to_sheet([headers, ...rows]);
         ws['!cols'] = [{ wch: 6 }, { wch: 26 }, ...colDefs.map(() => ({ wch: 18 }))];
         const wb = XLSX.utils.book_new();
@@ -6386,6 +6429,12 @@ function PreboardEntry({ user, pbClasses, pbExams }) {
                     return { row, stu, nm };
                 });
                 const skippedNames = resolved.filter(r => !r.stu && r.nm).length;
+                const optionalCol = Object.keys(raw[0]).find(k => norm(k).includes('optionalsubject'));
+                if (optionalCol) resolved.forEach(({ row, stu }) => {
+                    if (!stu) return;
+                    const choice = String(row[optionalCol] || '').trim();
+                    if (PB_OPTIONAL_SUBJECTS.includes(choice)) pbSaveOptionalChoice(sc, stu.id, choice);
+                });
                 const readNum = (v, max) => {
                     v = String(v).trim();
                     if (v === '')
@@ -6412,6 +6461,7 @@ function PreboardEntry({ user, pbClasses, pbExams }) {
                         resolved.forEach(({ row, stu }) => {
                             if (!stu)
                                 return;
+                            if (PB_OPTIONAL_SUBJECTS.includes(su.name) && pbGetOptionalChoice(sc, stu.id) !== su.name) return;
                             const r = readNum(row[colName], max);
                             if (r === undefined)
                                 return; // khaali cell — is student ka is subject mein purana value as-is rahega
@@ -6490,9 +6540,10 @@ function PreboardEntry({ user, pbClasses, pbExams }) {
                 sts.map((s, i) => (React.createElement("div", { key: `${s.id}_${examId}_${subjName}`, style: { display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 12px', background: '#f8fafc', border: '1.5px solid #e2e8f0', borderRadius: '9px', flexWrap: 'wrap' } },
                     React.createElement("span", { style: { width: '22px', height: '22px', borderRadius: '50%', background: 'var(--navy)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '10px', fontWeight: '700', color: '#fff', flexShrink: 0 } }, i + 1),
                     React.createElement("span", { style: { flex: 1, fontSize: '12px', fontWeight: '600', minWidth: '110px' } }, s.name),
+                    ['9','10','11','12'].includes(sc) && React.createElement("select", { className: "select", style: { width: '145px', fontSize: '11px' }, value: pbGetOptionalChoice(sc, s.id), disabled: !!pbGetOptionalChoice(sc, s.id), onChange: e => { const ok = pbSaveOptionalChoice(sc, s.id, e.target.value); if (!ok) alert('Optional subject is already locked for this student.'); setPbBump(b => b + 1); } }, React.createElement("option", { value: "" }, "Choose Painting / IT"), React.createElement("option", { value: "Painting" }, "Painting"), React.createElement("option", { value: "IT" }, "IT")),
                     subj.split ? subj.parts.map(p => (React.createElement("div", { key: p.name, style: { display: 'flex', alignItems: 'center', gap: '4px' } },
                         React.createElement("span", { style: { fontSize: '10px', color: '#64748b' } }, p.name),
-                        React.createElement("input", { className: "mi", defaultValue: getVal(s.id, p.name), onChange: e => setVal(s.id, e.target.value, p.name), placeholder: "--", style: { width: '42px' } })))) : (React.createElement("input", { className: "mi", defaultValue: getVal(s.id), onChange: e => setVal(s.id, e.target.value), placeholder: "--", style: { width: '50px' } }))))),
+                        React.createElement("input", { className: "mi", disabled: PB_OPTIONAL_SUBJECTS.includes(subj.name) && pbGetOptionalChoice(sc, s.id) !== subj.name, defaultValue: getVal(s.id, p.name), onChange: e => setVal(s.id, e.target.value, p.name), placeholder: "--", style: { width: '42px' } })))) : (React.createElement("input", { className: "mi", disabled: PB_OPTIONAL_SUBJECTS.includes(subj.name) && pbGetOptionalChoice(sc, s.id) !== subj.name, defaultValue: getVal(s.id), onChange: e => setVal(s.id, e.target.value), placeholder: "--", style: { width: '50px' } })))),
                 sts.length === 0 && React.createElement("div", { className: "nodata" },
                     React.createElement("i", { className: "fas fa-user-graduate" }),
                     React.createElement("p", null, "Is class-section mein koi student nahi hai"))))) : (React.createElement("div", { className: "card" },
@@ -6526,19 +6577,24 @@ function PreboardSummary({ pbClasses, pbExams, user }) {
         if(!examId||!subjects.length) return [];
         return sts.map(s=>{
             let total=0;
+            const optionalChoice=pbGetOptionalChoice(sc,s.id);
             const per=subjects.map(subj=>{
-                const v=getPbSubjectTotal(examId,sc,ss,subj,s.id);
                 const max=pbSubjectMax(subj);
+                const excluded=PB_OPTIONAL_SUBJECTS.includes(subj.name)&&subj.name!==optionalChoice;
+                if(excluded) return {subj:subj.name,v:null,max,isFail:false,excluded:true};
+                const v=getPbSubjectTotal(examId,sc,ss,subj,s.id);
                 if(typeof v==='number') total+=v;
                 const isFail=v==='A'||(typeof v==='number'&&max>0&&pbPct(v,max)<PASS_PCT);
-                return {subj:subj.name,v,max,isFail};
+                return {subj:subj.name,v,max,isFail,excluded:false};
             });
-            const anyEntered=per.some(p=>p.v!==null);
-            const complete=pbIsComplete(per);
-            const pct=complete&&maxTotal>0?pbPct(total,maxTotal):null;
+            const requiredPer=per.filter(p=>!p.excluded);
+            const studentMaxTotal=requiredPer.reduce((sum,p)=>sum+p.max,0);
+            const anyEntered=requiredPer.some(p=>p.v!==null);
+            const complete=(!['9','10','11','12'].includes(sc)||!!optionalChoice)&&pbIsComplete(requiredPer);
+            const pct=complete&&studentMaxTotal>0?pbPct(total,studentMaxTotal):null;
             const failedSubjects=per.filter(p=>p.isFail).map(p=>p.subj);
             const result=!complete?'INCOMPLETE':per.some(p=>p.v==='A')?'ABSENT':failedSubjects.length?'NEEDS IMPROVEMENT':'PASS';
-            return {id:s.id,name:s.name,per,total,anyEntered,complete,pct,failedSubjects,result,isAtRisk:failedSubjects.length>0};
+            return {id:s.id,name:s.name,per,total,maxTotal:studentMaxTotal,optionalChoice,anyEntered,complete,pct,failedSubjects,result,isAtRisk:failedSubjects.length>0};
         }).filter(r=>r.anyEntered).sort((a,b)=>{
             if(a.complete!==b.complete) return a.complete?-1:1;
             return (b.total||0)-(a.total||0);
@@ -6554,7 +6610,7 @@ function PreboardSummary({ pbClasses, pbExams, user }) {
     },[completeRows]);
     const classStats=useMemo(()=>subjects.map(subj=>{
         const max=pbSubjectMax(subj);
-        const vals=rows.map(r=>r.per.find(p=>p.subj===subj.name)?.v).filter(v=>typeof v==='number');
+        const vals=rows.map(r=>r.per.find(p=>p.subj===subj.name)).filter(p=>p&&!p.excluded&&typeof p.v==='number').map(p=>p.v);
         const avgMarks=vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:null;
         const avgPct=avgMarks==null?null:pbRound2((avgMarks/max)*100);
         const highest=vals.length?Math.max(...vals):null;
@@ -6570,8 +6626,8 @@ function PreboardSummary({ pbClasses, pbExams, user }) {
     const exportResultExcel=()=>{ try{ _exportResultExcelRaw(); }catch(err){ console.error('Pre-Board Excel export failed:',err); alert('Excel error: '+(err&&err.message?err.message:err)); } };
     const _exportResultExcelRaw=()=>{
         if(!window.XLSX){alert('Excel library load nahi hui. Internet on karke dobara try karein.');return;}
-        const headers=['#','Name',...subjects.map(s=>`${s.name}\n(/${pbSubjectMax(s)})`),'Total','%','Grade','At Risk?'];
-        const dataRows=rows.map((r,i)=>[rankMap[r.id]||'',r.name,...r.per.map(p=>p.v==null?'':p.v),`${r.total}/${maxTotal}`,r.pct==null?'':Number(r.pct.toFixed(2)),r.pct==null?'':grade(r.pct,100).g,r.isAtRisk?'Risk':'No Risk']);
+        const headers=['#','Name','Optional Subject',...subjects.map(s=>`${s.name}\n(/${pbSubjectMax(s)})`),'Total','%','Grade','At Risk?'];
+        const dataRows=rows.map((r,i)=>[rankMap[r.id]||'',r.name,r.optionalChoice,...r.per.map(p=>p.excluded?'':(p.v==null?'':p.v)),`${r.total}/${r.maxTotal}`,r.pct==null?'':Number(r.pct.toFixed(2)),r.pct==null?'':grade(r.pct,100).g,r.isAtRisk?'Risk':'No Risk']);
         const ws=XLSX.utils.aoa_to_sheet([
             ['R.S. GLOBAL ACADEMY'],
             [`Pre-Board Examination Result — ${examLabel} • Class ${sc}-${ss}`],
@@ -6642,8 +6698,9 @@ function PreboardSummary({ pbClasses, pbExams, user }) {
             subtitle:`Pre-Board Examination Result — ${examLabel} • Class ${sc}-${ss}`,
             meta:`Generated: ${fmtDate(tod())} • Pass criterion: ${PASS_PCT}% per subject • Percentage rounded to 2 decimals`,
             subjects:subjects.map(x=>({name:x.name,max:pbSubjectMax(x)})),
-            rows:rows.map(r=>({rank:rankMap[r.id]||'',name:r.name,vals:r.per.map(p=>p.v),total:`${r.total}/${maxTotal}`,pct:r.pct,grade:r.pct==null?'':grade(r.pct,100).g,risk:r.isAtRisk,riskText:r.failedSubjects.join(', ')})),
+            rows:rows.map(r=>({rank:rankMap[r.id]||'',name:r.name,optionalSubject:r.optionalChoice||'Not selected',vals:r.per.map(p=>p.excluded?null:p.v),total:`${r.total}/${r.maxTotal}`,pct:r.pct,grade:r.pct==null?'':grade(r.pct,100).g,risk:r.isAtRisk,riskText:r.failedSubjects.join(', ')})),
             stats:classStats.map(x=>({avg:x.avgMarks,hi:x.highest,lo:x.lowest})),
+            showOptionalSubject:true,
             overall:{avg:overallAvg,hi:highestOverall,lo:lowestOverall},
             gradeCounts,atRisk:atRiskCount});
     };
@@ -6651,13 +6708,13 @@ function PreboardSummary({ pbClasses, pbExams, user }) {
         const esc=v=>String(v??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
         const w=window.open('','_blank','width=1200,height=850');
         if(!w){alert('Popup blocked. Browser mein popups allow karein.');return;}
-        const tableRows=rows.map((r,i)=>`<tr><td>${rankMap[r.id]||''}</td><td class="name">${esc(r.name)}</td>${r.per.map(p=>`<td>${p.v==null?'':p.v}</td>`).join('')}<td>${r.total}/${maxTotal}</td><td class="pct ${r.pct>=75?'g':r.pct>=60?'y':r.pct>=45?'o':'r'}">${r.pct==null?'':r.pct.toFixed(2)}%</td><td class="grade">${r.pct==null?'':grade(r.pct,100).g}</td><td>${r.isAtRisk?'Risk':'No Risk'}</td></tr>`).join('');
+        const tableRows=rows.map((r,i)=>`<tr><td>${rankMap[r.id]||''}</td><td class="name">${esc(r.name)}</td><td>${esc(r.optionalChoice||'Not selected')}</td>${r.per.map(p=>`<td>${p.excluded?'':(p.v==null?'':p.v)}</td>`).join('')}<td>${r.total}/${r.maxTotal}</td><td class="pct ${r.pct>=75?'g':r.pct>=60?'y':r.pct>=45?'o':'r'}">${r.pct==null?'':r.pct.toFixed(2)}%</td><td class="grade">${r.pct==null?'':grade(r.pct,100).g}</td><td>${r.isAtRisk?'Risk':'No Risk'}</td></tr>`).join('');
         const summaryHeads=classStats.map(s=>`<th>${esc(s.name)}</th>`).join('');
         const summaryRows=`<tr><th>Class Average</th>${classStats.map(s=>`<td>${s.avgMarks==null?'':s.avgMarks.toFixed(2)}</td>`).join('')}<td>${overallAvg==null?'':overallAvg.toFixed(2)}%</td></tr><tr><th>Highest Marks</th>${classStats.map(s=>`<td>${s.highest==null?'':s.highest.toFixed(2)}</td>`).join('')}<td>${highestOverall==null?'':highestOverall.toFixed(2)}%</td></tr><tr><th>Lowest Marks</th>${classStats.map(s=>`<td>${s.lowest==null?'':s.lowest.toFixed(2)}</td>`).join('')}<td>${lowestOverall==null?'':lowestOverall.toFixed(2)}%</td></tr>`;
         const grades=gradeCounts.map(g=>`<tr><th>Grade ${g.grade}</th><td>${g.count}</td></tr>`).join('');
         const maxGrade=Math.max(1,...gradeCounts.map(g=>g.count));
         const bars=gradeCounts.map(g=>`<div class="barrow"><span>Grade ${g.grade}</span><div class="bar"><i style="width:${Math.max(2,(g.count/maxGrade)*100)}%"></i></div><b>${g.count}</b></div>`).join('');
-        w.document.write(`<!doctype html><html><head><title>Pre-Board Result</title><style>@page{size:A4 landscape;margin:12mm}*{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#111;margin:0;background:#fff;font-size:11px}h1{font-size:20px;text-align:center;margin:0 0 5px}h2{font-size:14px;text-align:center;font-weight:400;margin:0 0 5px}p.meta{text-align:center;color:#666;margin:0 0 12px;font-size:9px}table{border-collapse:collapse;width:100%}th{background:#213b69;color:#fff;font-weight:700}td,th{border:1px solid #b8b8b8;padding:5px 6px;text-align:center;white-space:nowrap}td.name{text-align:left}td.pct.g{background:#67c27a}td.pct.y{background:#f7e889}td.pct.o{background:#f7b267}td.pct.r{background:#f76c6c}.grade{font-weight:700}.page2{page-break-before:always;padding-top:4mm}.section-title{color:#213b69;font-size:16px;font-weight:700;margin:0 0 10px}.summary{margin:0 8% 25px;width:84%}.summary th:first-child{background:#e6e6e6;color:#111;text-align:left}.summary td,.summary th{height:28px}.bottom{display:flex;gap:45px;align-items:flex-start;margin:0 10%}.grades{width:30%}.chart{width:52%;padding-top:4px}.barrow{display:flex;align-items:center;gap:8px;margin:12px 0}.barrow span{width:58px}.bar{height:18px;background:#eee;flex:1}.bar i{display:block;height:100%;background:#4b75bd}.barrow b{width:25px;text-align:right}.mini{margin-top:18px}.mini td,.mini th{padding:5px 8px}.mini th{background:#e6e6e6;color:#111;text-align:left}</style></head><body><h1>R.S. GLOBAL ACADEMY</h1><h2>Pre-Board Examination Result — ${esc(examLabel)} • Class ${esc(sc)}-${esc(ss)}</h2><p class="meta">Generated: ${esc(fmtDate(tod()))} • Pass criterion: ${PASS_PCT}% per subject • Percentage rounded to 2 decimals</p><table><thead><tr><th>#</th><th>Name</th>${subjects.map(s=>`<th>${esc(s.name)}<br><small>(/${pbSubjectMax(s)})</small></th>`).join('')}<th>Total</th><th>%</th><th>Grade</th><th>At Risk?</th></tr></thead><tbody>${tableRows}</tbody></table><div class="page2"><div class="section-title">Class Performance Summary</div><table class="summary"><thead><tr><th>Metric</th>${summaryHeads}<th>Overall %</th></tr></thead><tbody>${summaryRows}</tbody></table><div class="section-title">Grade Distribution</div><div class="bottom"><div class="grades"><table class="mini"><thead><tr><th>Grade</th><th>Count</th></tr></thead><tbody>${grades}</tbody></table><table class="mini"><tbody><tr><th>Students At Risk</th><td>${atRiskCount}</td></tr><tr><th>Total Students</th><td>${rows.length}</td></tr></tbody></table></div><div class="chart"><h3 style="text-align:center;margin:0 0 14px">Grade Distribution</h3>${bars}</div></div></div><script>window.onload=()=>setTimeout(()=>window.print(),400);<\/script></body></html>`);
+        w.document.write(`<!doctype html><html><head><title>Pre-Board Result</title><style>@page{size:A4 landscape;margin:12mm}*{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#111;margin:0;background:#fff;font-size:11px}h1{font-size:20px;text-align:center;margin:0 0 5px}h2{font-size:14px;text-align:center;font-weight:400;margin:0 0 5px}p.meta{text-align:center;color:#666;margin:0 0 12px;font-size:9px}table{border-collapse:collapse;width:100%}th{background:#213b69;color:#fff;font-weight:700}td,th{border:1px solid #b8b8b8;padding:5px 6px;text-align:center;white-space:nowrap}td.name{text-align:left}td.pct.g{background:#67c27a}td.pct.y{background:#f7e889}td.pct.o{background:#f7b267}td.pct.r{background:#f76c6c}.grade{font-weight:700}.page2{page-break-before:always;padding-top:4mm}.section-title{color:#213b69;font-size:16px;font-weight:700;margin:0 0 10px}.summary{margin:0 8% 25px;width:84%}.summary th:first-child{background:#e6e6e6;color:#111;text-align:left}.summary td,.summary th{height:28px}.bottom{display:flex;gap:45px;align-items:flex-start;margin:0 10%}.grades{width:30%}.chart{width:52%;padding-top:4px}.barrow{display:flex;align-items:center;gap:8px;margin:12px 0}.barrow span{width:58px}.bar{height:18px;background:#eee;flex:1}.bar i{display:block;height:100%;background:#4b75bd}.barrow b{width:25px;text-align:right}.mini{margin-top:18px}.mini td,.mini th{padding:5px 8px}.mini th{background:#e6e6e6;color:#111;text-align:left}</style></head><body><h1>R.S. GLOBAL ACADEMY</h1><h2>Pre-Board Examination Result — ${esc(examLabel)} • Class ${esc(sc)}-${esc(ss)}</h2><p class="meta">Generated: ${esc(fmtDate(tod()))} • Pass criterion: ${PASS_PCT}% per subject • Percentage rounded to 2 decimals</p><table><thead><tr><th>#</th><th>Name</th><th>Optional Subject</th>${subjects.map(s=>`<th>${esc(s.name)}<br><small>(/${pbSubjectMax(s)})</small></th>`).join('')}<th>Total</th><th>%</th><th>Grade</th><th>At Risk?</th></tr></thead><tbody>${tableRows}</tbody></table><div class="page2"><div class="section-title">Class Performance Summary</div><table class="summary"><thead><tr><th>Metric</th>${summaryHeads}<th>Overall %</th></tr></thead><tbody>${summaryRows}</tbody></table><div class="section-title">Grade Distribution</div><div class="bottom"><div class="grades"><table class="mini"><thead><tr><th>Grade</th><th>Count</th></tr></thead><tbody>${grades}</tbody></table><table class="mini"><tbody><tr><th>Students At Risk</th><td>${atRiskCount}</td></tr><tr><th>Total Students</th><td>${rows.length}</td></tr></tbody></table></div><div class="chart"><h3 style="text-align:center;margin:0 0 14px">Grade Distribution</h3>${bars}</div></div></div><script>window.onload=()=>setTimeout(()=>window.print(),400);<\/script></body></html>`);
         w.document.close();
     };
     if(!sc) return React.createElement('div',{className:'card'},React.createElement('div',{className:'nodata'},React.createElement('i',{className:'fas fa-graduation-cap'}),React.createElement('p',null,'Koi Pre-Board class access mein nahi hai')));
@@ -6678,8 +6735,8 @@ function PreboardSummary({ pbClasses, pbExams, user }) {
         <tbody>${rows.map((r,i)=>{const pc=r.pct??0;const bg=pc>=75?'#67c27a':pc>=60?'#f7e889':pc>=45?'#f7b267':'#f76c6c';return `<tr>
           <td style="padding:6px;border:1px solid #b8b8b8;text-align:center">${rankMap[r.id]||''}</td>
           <td style="padding:6px;border:1px solid #b8b8b8;font-weight:600">${esc(r.name)}</td>
-          ${r.per.map(p=>`<td style="padding:6px;border:1px solid #b8b8b8;text-align:center;${p.isFail?'color:#dc2626;font-weight:700':''}">${p.v==null?'-':p.v}</td>`).join('')}
-          <td style="padding:6px;border:1px solid #b8b8b8;text-align:center;font-weight:700">${r.total}/${maxTotal}</td>
+          ${r.per.map(p=>`<td style="padding:6px;border:1px solid #b8b8b8;text-align:center;${p.isFail?'color:#dc2626;font-weight:700':''}">${p.excluded?'—':(p.v==null?'-':p.v)}</td>`).join('')}
+          <td style="padding:6px;border:1px solid #b8b8b8;text-align:center;font-weight:700">${r.total}/${r.maxTotal}</td>
           <td style="padding:6px;border:1px solid #b8b8b8;text-align:center;font-weight:700;background:${bg}">${r.pct==null?'-':r.pct.toFixed(2)+'%'}</td>
           <td style="padding:6px;border:1px solid #b8b8b8;text-align:center;font-weight:700">${r.pct==null?'-':grade(r.pct,100).g}</td>
           <td style="padding:6px;border:1px solid #b8b8b8;text-align:center">${r.isAtRisk?'Risk':'No Risk'}</td>
@@ -6715,6 +6772,7 @@ function PreboardSummary({ pbClasses, pbExams, user }) {
     );
 }
 function PreboardCardBody({ id, school, exam, cls, sec, s, subjects, examId, rk }) {
+    subjects = pbSubjectsForStudent(subjects, cls, s.id);
     const rowsFlat = [];
     let total = 0, maxTotal = 0, anyAbsentOverall = false, belowPassCount = 0;
     subjects.forEach(subj => {
@@ -6736,7 +6794,7 @@ function PreboardCardBody({ id, school, exam, cls, sec, s, subjects, examId, rk 
             }) : null
         });
     });
-    const complete = rowsFlat.every(r => r.obtained !== '-');
+    const complete = (!['9','10','11','12'].includes(cls) || !!pbGetOptionalChoice(cls, s.id)) && rowsFlat.every(r => r.obtained !== '-');
     const pctVal = complete && maxTotal ? pbPct(total, maxTotal) : null;
     const gr = pctVal == null ? null : grade(pctVal, 100);
     const division = !complete || anyAbsentOverall ? '—' : pctVal >= 60 ? 'First Division' : pctVal >= 45 ? 'Second Division' : pctVal >= 33 ? 'Third Division' : '—';
@@ -6758,6 +6816,7 @@ function PreboardCardBody({ id, school, exam, cls, sec, s, subjects, examId, rk 
                     React.createElement("div", { style: { fontSize: '10px', fontWeight: '800', color: '#92400e', marginBottom: '6px', letterSpacing: '.4px' } }, "CANDIDATE"),
                     React.createElement("div", { style: { fontWeight: '800', fontSize: '16px', color: '#1F3864' } }, s.name),
                     React.createElement("div", { style: { fontSize: '12px', color: '#64748b', marginTop: '2px' } },
+                        ['9','10','11','12'].includes(cls) ? `Optional Subject: ${pbGetOptionalChoice(cls, s.id) || 'Not selected'}` : '',
                         "Class: ",
                         React.createElement("b", null,
                             cls,
@@ -6853,7 +6912,8 @@ function PreboardCardTab({ user, pbClasses, pbExams }) {
         if (!examId || !subjects.length) return [];
         return sts.map(s => {
             let total = 0;
-            const complete = subjects.every(subj => {
+            const studentSubjects = pbSubjectsForStudent(subjects, sc, s.id);
+            const complete = (!['9','10','11','12'].includes(sc) || !!pbGetOptionalChoice(sc, s.id)) && studentSubjects.every(subj => {
                 const v = getPbSubjectTotal(examId, sc, ss, subj, s.id);
                 if (typeof v === 'number') total += v;
                 return v !== null;
@@ -6896,10 +6956,12 @@ function PreboardCardTab({ user, pbClasses, pbExams }) {
             const fname = `PreBoard_${(s.name || '').replace(/\s+/g, '_')}.png`;
             const file = new File([blob], fname, { type: 'image/png' });
             let total = 0;
-            subjects.forEach(subj => { const v = getPbSubjectTotal(examId, sc, ss, subj, s.id); if (typeof v === 'number')
+            const studentSubjects = pbSubjectsForStudent(subjects, sc, s.id);
+            studentSubjects.forEach(subj => { const v = getPbSubjectTotal(examId, sc, ss, subj, s.id); if (typeof v === 'number')
                 total += v; });
-            const pctVal = maxTotal ? Math.round((total / maxTotal) * 100) : 0;
-            const caption = bilingualWA('report', s, `🎓 ${exam?.name || 'Pre-Board'}\n📊 Total: ${total}/${maxTotal} (${pctVal}%)`);
+            const studentMaxTotal = studentSubjects.reduce((sum, subj) => sum + pbSubjectMax(subj), 0);
+            const pctVal = studentMaxTotal ? Math.round((total / studentMaxTotal) * 100) : 0;
+            const caption = bilingualWA('report', s, `🎓 ${exam?.name || 'Pre-Board'}\n📊 Total: ${total}/${studentMaxTotal} (${pctVal}%)`);
             if (!s.mobile) {
                 alert('Is student ka WhatsApp number save nahi hai. Pehle Students section mein number add karein.');
                 setBusy('');
@@ -6986,7 +7048,7 @@ function PreboardCardTab({ user, pbClasses, pbExams }) {
         })()));
 }
 function PreBoard({ user }) {
-    useEffect(() => { seedPreboardClass10(); }, []);
+    useEffect(() => { seedPreboardClass10(); seedPreboardOptionalSubjects(); setCfgVer(v => v + 1); }, []);
     const [cfgVer, setCfgVer] = useState(0);
     const bump = () => setCfgVer(v => v + 1);
     const pbClasses = useMemo(() => getPreboardClasses(), [cfgVer]);
