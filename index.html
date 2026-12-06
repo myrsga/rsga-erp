@@ -1740,6 +1740,7 @@ const seedPreboardClass10 = () => {
 };
 const PB_OPTIONAL_SUBJECTS = ['Painting', 'IT'];
 const pbOptionalChoiceKey = (cls, studentId) => `pb_optional_subject_${studentId}`;
+const pbOptionalReportKey = (cls, examId) => `pb_optional_report_${cls}_${examId}`;
 const pbGetOptionalChoice = (cls, studentId) => {
     const choice = DB.get(pbOptionalChoiceKey(cls, studentId), '');
     return PB_OPTIONAL_SUBJECTS.includes(choice) ? choice : '';
@@ -6771,8 +6772,8 @@ function PreboardSummary({ pbClasses, pbExams, user }) {
       React.createElement('div',{style:{background:'#fff',padding:'16px',border:'1px solid #e5e7eb',borderRadius:'8px'}},React.createElement('div',{dangerouslySetInnerHTML:{__html:reportHtml}}))
     );
 }
-function PreboardCardBody({ id, school, exam, cls, sec, s, subjects, examId, rk }) {
-    subjects = pbSubjectsForStudent(subjects, cls, s.id);
+function PreboardCardBody({ id, school, exam, cls, sec, s, subjects, examId, rk, includeOptional = true }) {
+    subjects = pbSubjectsForStudent(subjects, cls, s.id).filter(subj => includeOptional || !PB_OPTIONAL_SUBJECTS.includes(subj.name));
     const rowsFlat = [];
     let total = 0, maxTotal = 0, anyAbsentOverall = false, belowPassCount = 0;
     subjects.forEach(subj => {
@@ -6901,6 +6902,9 @@ function PreboardCardTab({ user, pbClasses, pbExams }) {
     const [examId, setExamId] = useState(examsForCls[0]?.id || '');
     const [sel, setSel] = useState(null);
     const [busy, setBusy] = useState('');
+    const [includeOptional, setIncludeOptional] = useState(true);
+    useEffect(() => { setIncludeOptional(DB.get(pbOptionalReportKey(sc, examId), true) !== false); }, [sc, examId]);
+    const canSetOptionalReport = isIncharge(user) || isAdmin(user) || isPreboardIncharge(user);
     useEffect(() => { const l = DB.get('sections', {})[sc] || []; if (!l.includes(ss))
         setSs(l[0] || 'A1'); }, [sc]);
     useEffect(() => { if (!examsForCls.find(e => e.id === examId))
@@ -6912,7 +6916,7 @@ function PreboardCardTab({ user, pbClasses, pbExams }) {
         if (!examId || !subjects.length) return [];
         return sts.map(s => {
             let total = 0;
-            const studentSubjects = pbSubjectsForStudent(subjects, sc, s.id);
+            const studentSubjects = pbSubjectsForStudent(subjects, sc, s.id).filter(subj => includeOptional || !PB_OPTIONAL_SUBJECTS.includes(subj.name));
             const complete = (!['9','10','11','12'].includes(sc) || !!pbGetOptionalChoice(sc, s.id)) && studentSubjects.every(subj => {
                 const v = getPbSubjectTotal(examId, sc, ss, subj, s.id);
                 if (typeof v === 'number') total += v;
@@ -6920,7 +6924,7 @@ function PreboardCardTab({ user, pbClasses, pbExams }) {
             });
             return { id: s.id, total, complete };
         }).filter(r => r.complete).sort((a, b) => b.total - a.total);
-    }, [examId, sc, ss, subjects]);
+    }, [examId, sc, ss, subjects, includeOptional]);
     const getRank = (id) => {
         const row = rankList.find(r => r.id === id);
         if (!row) return null;
@@ -6956,7 +6960,7 @@ function PreboardCardTab({ user, pbClasses, pbExams }) {
             const fname = `PreBoard_${(s.name || '').replace(/\s+/g, '_')}.png`;
             const file = new File([blob], fname, { type: 'image/png' });
             let total = 0;
-            const studentSubjects = pbSubjectsForStudent(subjects, sc, s.id);
+            const studentSubjects = pbSubjectsForStudent(subjects, sc, s.id).filter(subj => includeOptional || !PB_OPTIONAL_SUBJECTS.includes(subj.name));
             studentSubjects.forEach(subj => { const v = getPbSubjectTotal(examId, sc, ss, subj, s.id); if (typeof v === 'number')
                 total += v; });
             const studentMaxTotal = studentSubjects.reduce((sum, subj) => sum + pbSubjectMax(subj), 0);
@@ -7022,6 +7026,11 @@ function PreboardCardTab({ user, pbClasses, pbExams }) {
                     React.createElement("select", { className: "select", style: { width: '170px' }, value: sel || '', onChange: e => setSel(e.target.value) },
                         React.createElement("option", { value: "" }, "Select..."),
                         sts.map(s => React.createElement("option", { key: s.id, value: s.id }, s.name)))))),
+        ['9','10','11','12'].includes(sc) && canSetOptionalReport && React.createElement("div", { className: "card", style: { marginBottom: '12px', padding: '12px 14px', border: '1px solid #bfdbfe', background: '#eff6ff' } },
+            React.createElement("label", { style: { display: 'flex', alignItems: 'center', gap: '10px', fontWeight: '700', fontSize: '13px', cursor: 'pointer' } },
+                React.createElement("input", { type: 'checkbox', checked: includeOptional, onChange: e => { const value = e.target.checked; setIncludeOptional(value); DB.set(pbOptionalReportKey(sc, examId), value); }, style: { width: '18px', height: '18px' } }),
+                "Include selected optional subject (Painting / IT) in Pre-Board report card"),
+            React.createElement("div", { style: { marginTop: '5px', fontSize: '11px', color: '#475569' } }, includeOptional ? 'Optional subject will be included in report card totals, percentage and class rank.' : 'Optional subject will be excluded from report card totals, percentage and class rank. Saved marks and student choice remain unchanged.')),
         !examId ? React.createElement("div", { className: "card" },
             React.createElement("div", { className: "nodata" },
                 React.createElement("i", { className: "fas fa-file-signature" }),
@@ -7033,7 +7042,7 @@ function PreboardCardTab({ user, pbClasses, pbExams }) {
             if (!s)
                 return null;
             return (React.createElement(React.Fragment, null,
-                React.createElement(PreboardCardBody, { id: "preboard-card", school: school, exam: exam, cls: sc, sec: ss, s: s, subjects: subjects, examId: examId, rk: getRank(s.id) }),
+                React.createElement(PreboardCardBody, { id: "preboard-card", school: school, exam: exam, cls: sc, sec: ss, s: s, subjects: subjects, examId: examId, rk: getRank(s.id), includeOptional: includeOptional }),
                 React.createElement("div", { className: "no-print", style: { marginTop: '14px', display: 'flex', gap: '8px', justifyContent: 'center', flexWrap: 'wrap' } },
                     React.createElement("button", { className: "btn btn-wa", disabled: busy !== '', onClick: () => shareWA(s) }, busy === 'share' ? React.createElement(React.Fragment, null,
                         React.createElement("i", { className: "fas fa-spinner fa-spin" }),
@@ -12309,28 +12318,10 @@ ReactDOM.render(React.createElement(ErrorBoundary, null,
 <script>
 if('serviceWorker' in navigator){
   window.addEventListener('load', ()=>{
-    const swCode = `
-const CACHE='rsga-erp-v1';
-const ASSETS=['/'];
-self.addEventListener('install',e=>{
-  e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)));
-  self.skipWaiting();
-});
-self.addEventListener('activate',e=>{
-  e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))));
-  self.clients.claim();
-});
-self.addEventListener('fetch',e=>{
-  if(e.request.mode==='navigate'){
-    e.respondWith(caches.match('/').then(r=>r||fetch(e.request)).catch(()=>caches.match('/')));
-  }
-});
-    `;
-    const blob=new Blob([swCode],{type:'application/javascript'});
-    const swUrl=URL.createObjectURL(blob);
-    navigator.serviceWorker.register(swUrl).then(()=>{
-      console.log('✅ Service Worker registered — Offline support active');
-    }).catch(e=>console.warn('SW registration failed:',e));
+    navigator.serviceWorker.register('/sw.js?v=20261206', { updateViaCache: 'none' })
+      .then(reg=>reg.update())
+      .then(()=>console.log('✅ RSGA ERP service worker updated — network-first app refresh active'))
+      .catch(e=>console.warn('Service worker registration failed:',e));
   });
 }
 </script>
