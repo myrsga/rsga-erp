@@ -1,0 +1,26 @@
+RSGA ANDROID CLOUD BUILD - SETUP
+
+This is an isolated branch. The live ERP main branch and GitHub Pages site are not changed.
+
+1) Upload the file RSGA_Android_OTA_Source_PublicSafe.zip into this folder:
+   android/RSGA_Android_OTA_Source_PublicSafe.zip
+
+2) The upload triggers GitHub Actions. Without signing secrets it builds a DEBUG APK
+   for compile validation only. A debug APK cannot update the existing store app.
+
+3) For a signed release, add these repository Actions secrets:
+   RSGA_SIGNING_KEY_BASE64
+   RSGA_STORE_PASSWORD
+   RSGA_KEY_ALIAS
+   RSGA_KEY_PASSWORD
+
+4) The base64 value must be generated locally/offline from the original
+   app/rsga-release.jks. Never use an online base64 converter and never commit
+   the JKS or passwords to this public repository.
+
+5) After all four secrets are added, the repository owner should trigger the
+   signed build by adding android/RELEASE_READY.txt. The workflow will then
+   build and verify a signed APK artifact.
+
+The source ZIP is deliberately stripped of the keystore. Do not merge this
+branch into main until the APK build and device tests are complete.
