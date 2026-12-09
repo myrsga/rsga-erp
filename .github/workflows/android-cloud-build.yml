@@ -1,6 +1,7 @@
 name: RSGA Android Cloud Build
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - ota-cloud-build-v1
