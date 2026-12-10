@@ -1,0 +1,1 @@
+Trigger signed RSGA Android cloud build after repository signing secrets were configured.
