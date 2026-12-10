@@ -1,1 +1,1 @@
-Trigger signed RSGA Android cloud build after repository signing secrets were configured.
+Retry signed Android cloud build after user corrected repository signing password secrets.
