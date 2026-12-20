@@ -11798,7 +11798,7 @@ function MyProfile({ user, onUpdateUser }) {
                 React.createElement("i", { className: "fas fa-key" }),
                 "Update Password"))))));
 }
-function Timetable({ user }) {
+function LegacyTimetable({ user }) {
     const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
     const PERIODS = [1, 2, 3, 4, 5, 6, 7, 8];
     const PERIOD_TIMES = ['8:00-8:45', '8:45-9:30', '9:30-10:15', '10:15-10:30', '10:30-11:15', '11:15-12:00', '12:00-12:45', '12:45-1:30'];
@@ -12025,7 +12025,27 @@ function Timetable({ user }) {
                                     r.room)))))));
                     })));
             })()))));
+} 
+function Timetable({ user }) {
+    const [studioOpen, setStudioOpen] = useState(false);
+    const canManageStudio = isMDSir(user) || isPrincipal(user) || isIncharge(user) || user.role === 'developer';
+    return React.createElement("div", { className: "fade" },
+        React.createElement("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "10px", marginBottom: "12px", padding: "12px 14px", background: "#fff", border: "1px solid #e2e8f0", borderRadius: "12px" } },
+            React.createElement("div", null,
+                React.createElement("div", { style: { fontWeight: "800", color: "#1e293b", fontSize: "15px" } }, "Timetable Management"),
+                React.createElement("div", { style: { color: "#64748b", fontSize: "11px", marginTop: "3px" } }, "Existing ERP timetable and complete advanced studio")
+            ),
+            React.createElement("div", { style: { display: "flex", gap: "7px", flexWrap: "wrap" } },
+                React.createElement("button", { onClick: () => setStudioOpen(false), className: studioOpen ? "btn btn-outline" : "btn btn-primary", type: "button" }, "Existing ERP Timetable"),
+                canManageStudio && React.createElement("button", { onClick: () => setStudioOpen(true), className: studioOpen ? "btn btn-primary" : "btn btn-outline", type: "button" }, "Advanced Time Table Studio")
+            )
+        ),
+        studioOpen && canManageStudio
+            ? React.createElement("iframe", { title: "RSGA Advanced Time Table Studio", src: "./timetable-studio.html", loading: "lazy", style: { display: "block", width: "100%", height: "calc(100vh - 230px)", minHeight: "720px", border: "1px solid #dbe3ef", borderRadius: "12px", background: "#fff" } })
+            : React.createElement(LegacyTimetable, { user: user })
+    );
 }
+
 function GlobalSearch({ user, onClose, onNav }) {
     const [q, setQ] = useState('');
     const inputRef = React.useRef(null);
@@ -12319,7 +12339,7 @@ ReactDOM.render(React.createElement(ErrorBoundary, null,
 </script>
 <script>
 (function(){
-  var BUILD='20261207-pb-optional';
+  var BUILD='20261221-timetable-studio';
   try{
     if(localStorage.getItem('__rsga_build__')!==BUILD){
       localStorage.setItem('__rsga_build__',BUILD);
@@ -12332,7 +12352,7 @@ ReactDOM.render(React.createElement(ErrorBoundary, null,
 })();
 if('serviceWorker' in navigator){
   window.addEventListener('load', ()=>{
-    navigator.serviceWorker.register('/sw.js?v=20261207', { updateViaCache: 'none' })
+    navigator.serviceWorker.register('/sw.js?v=20261221', { updateViaCache: 'none' })
       .then(reg=>reg.update())
       .then(()=>console.log('✅ RSGA ERP service worker updated — network-first app refresh active'))
       .catch(e=>console.warn('Service worker registration failed:',e));
