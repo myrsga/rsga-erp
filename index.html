@@ -12028,6 +12028,7 @@ function LegacyTimetable({ user }) {
 } 
 function Timetable({ user }) {
     const [studioOpen, setStudioOpen] = useState(false);
+    const canManageStudio = isMDSir(user) || isPrincipal(user) || isIncharge(user) || user.role === 'developer';
     return React.createElement("div", { className: "fade" },
         React.createElement("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "10px", marginBottom: "12px", padding: "12px 14px", background: "#fff", border: "1px solid #e2e8f0", borderRadius: "12px" } },
             React.createElement("div", null,
@@ -12036,10 +12037,10 @@ function Timetable({ user }) {
             ),
             React.createElement("div", { style: { display: "flex", gap: "7px", flexWrap: "wrap" } },
                 React.createElement("button", { onClick: () => setStudioOpen(false), className: studioOpen ? "btn btn-outline" : "btn btn-primary", type: "button" }, "Existing ERP Timetable"),
-                React.createElement("button", { onClick: () => setStudioOpen(true), className: studioOpen ? "btn btn-primary" : "btn btn-outline", type: "button" }, "Advanced Time Table Studio")
+                canManageStudio && React.createElement("button", { onClick: () => setStudioOpen(true), className: studioOpen ? "btn btn-primary" : "btn btn-outline", type: "button" }, "Advanced Time Table Studio")
             )
         ),
-        studioOpen
+        studioOpen && canManageStudio
             ? React.createElement("iframe", { title: "RSGA Advanced Time Table Studio", src: "./timetable-studio.html", loading: "lazy", style: { display: "block", width: "100%", height: "calc(100vh - 230px)", minHeight: "720px", border: "1px solid #dbe3ef", borderRadius: "12px", background: "#fff" } })
             : React.createElement(LegacyTimetable, { user: user })
     );
