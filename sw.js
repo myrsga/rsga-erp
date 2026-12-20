@@ -1,4 +1,4 @@
-const CACHE = 'rsga-erp-20261221-timetable-studio-v2';
+const CACHE = 'rsga-erp-20261221-timetable-studio-v3';
 const STUDIO_URL = '/timetable-studio.html';
 const APP_URL = '/';
 self.addEventListener('install', event => {
