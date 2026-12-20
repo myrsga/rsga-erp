@@ -11798,251 +11798,23 @@ function MyProfile({ user, onUpdateUser }) {
                 React.createElement("i", { className: "fas fa-key" }),
                 "Update Password"))))));
 }
-function LegacyTimetable({ user }) {
-    const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-    const PERIODS = [1, 2, 3, 4, 5, 6, 7, 8];
-    const PERIOD_TIMES = ['8:00-8:45', '8:45-9:30', '9:30-10:15', '10:15-10:30', '10:30-11:15', '11:15-12:00', '12:00-12:45', '12:45-1:30'];
-    const canEdit = isMDSir(user) || isPrincipal(user) || isIncharge(user) || user.role === 'developer';
-    const cls = DB.get('classes', []);
-    const sec = DB.get('sections', {});
-    const accessList = getAccessibleCS(user);
-    const defC = getDefClass(user) || (accessList === null ? (cls[0] || '8') : (accessList[0] || { class: '8' }).class);
-    const defS = getDefSection(user) || (accessList === null ? ((sec[defC] || [])[0] || 'A1') : (accessList[0] || { section: 'A1' }).section);
-    const [sc, setSc] = useState(defC);
-    const [ss, setSs] = useState(defS);
-    const [view, setView] = useState('class'); // 'class' | 'teacher' | 'mytt'
-    const [editing, setEditing] = useState(null); // {day,period}
-    const [editVal, setEditVal] = useState({ subject: '', teacher: '', room: '' });
-    const [saved, setSaved] = useState(false);
-    const users = DB.get('users', []);
-    const subjects = DB.get('subjects', []);
-    const today = DAYS[new Date().getDay() - 1] || 'Monday';
-    const ttKey = `timetable_${sc}_${ss}`;
-    const [tt, setTt] = useState(() => DB.get(ttKey, {}));
-    useEffect(() => { const d = DB.get(ttKey, {}); setTt(d); }, [sc, ss]);
-    const getCell = (day, period) => tt[`${day}_${period}`] || { subject: '', teacher: '', room: '' };
-    const setCell = (day, period, val) => {
-        const newTt = { ...tt, [`${day}_${period}`]: val };
-        setTt(newTt);
-        DB.set(ttKey, newTt);
-        setSaved(true);
-        setTimeout(() => setSaved(false), 2000);
-    };
-    const subjectColors = {
-        'English': '#0f766e', 'Hindi': '#dc2626', 'Maths': '#1d4ed8', 'Science': '#7c3aed',
-        'S.St.': '#d97706', 'Social Science': '#d97706', 'Computer': '#0891b2',
-        'Sanskrit': '#c2410c', 'Drawing': '#db2777', 'P.T.': '#16a34a', 'G.K.': '#64748b',
-        'Physics': '#4f46e5', 'Chemistry': '#b45309', 'Biology': '#15803d',
-    };
-    const getColor = (sub) => {
-        if (!sub)
-            return '#e2e8f0';
-        const match = Object.keys(subjectColors).find(k => sub.toLowerCase().includes(k.toLowerCase()));
-        return match ? subjectColors[match] : '#64748b';
-    };
-    const [selTeacher, setSelTeacher] = useState('');
-    const getTeacherTT = () => {
-        if (!selTeacher)
-            return [];
-        const result = [];
-        const allCls = accessList === null ? cls : [...new Set(accessList.map(x => x.class))];
-        allCls.forEach(c => {
-            (accessList === null ? (sec[c] || []) : accessList.filter(x => x.class === c).map(x => x.section)).forEach(s => {
-                const key = `timetable_${c}_${s}`;
-                const ttd = DB.get(key, {});
-                DAYS.forEach(day => {
-                    PERIODS.forEach(p => {
-                        const cell = ttd[`${day}_${p}`] || {};
-                        if (cell.teacher === selTeacher)
-                            result.push({ day, period: p, subject: cell.subject, class: c, section: s, room: cell.room || '', time: PERIOD_TIMES[p - 1] });
-                    });
-                });
-            });
-        });
-        return result.sort((a, b) => DAYS.indexOf(a.day) - DAYS.indexOf(b.day) || a.period - b.period);
-    };
-    const exportTT = () => {
-        const wb = XLSX.utils.book_new();
-        const hdr = ['Period/Time', ...DAYS];
-        const totalCols = hdr.length;
-        const dataRows = PERIODS.map((p, i) => {
-            return [`P${p} (${PERIOD_TIMES[i]})`, ...DAYS.map(d => { const c = getCell(d, p); return c.subject ? `${c.subject}${c.teacher ? '\n' + c.teacher : ''}${c.room ? '\nRoom:' + c.room : ''}` : '—'; })];
-        });
-        const titleLines = [
-            'R.S. GLOBAL ACADEMY, JIRAULI, MAINPURI',
-            `TIMETABLE · Class ${sc}-${ss}`,
-            `Session: ${DB.get('school', { session: '2026-27' }).session}`,
-        ];
-        const rows = [...titleLines.map(() => Array(totalCols).fill('')), Array(totalCols).fill(''), hdr, ...dataRows];
-        const ws = XLSX.utils.aoa_to_sheet(rows);
-        ws['!cols'] = [{ wch: 18 }, ...DAYS.map(() => ({ wch: 16 }))];
-        xlsAddTitleBlock(ws, totalCols, titleLines);
-        xlsApplyRange(ws, 5, 0, totalCols - 1, xlsCellStyle({ bold: true, sz: 10, bg: '2E75B6', fc: 'FFFFFF', align: 'center' }));
-        dataRows.forEach((r, i) => {
-            const rowN = i + 6;
-            const p = PERIODS[i];
-            xlsApply(ws, `A${rowN}`, xlsCellStyle({ sz: 9, bold: true, bg: 'F1F5F9', fc: '334155', align: 'center', wrap: true }));
-            DAYS.forEach((d, di) => {
-                const cell = getCell(d, p);
-                const col = xlsColLetter(1 + di);
-                if (cell.subject) {
-                    const hex = getColor(cell.subject).replace('#', '').toUpperCase();
-                    xlsApply(ws, `${col}${rowN}`, xlsCellStyle({ sz: 9, bold: true, bg: hex, fc: 'FFFFFF', align: 'center', wrap: true }));
-                }
-                else {
-                    xlsApply(ws, `${col}${rowN}`, xlsCellStyle({ sz: 9, bg: 'FAFAFA', fc: 'CBD5E1', align: 'center' }));
-                }
-            });
-        });
-        XLSX.utils.book_append_sheet(wb, ws, `Class ${sc}-${ss}`);
-        XLSX.writeFile(wb, `RSGA_Timetable_${sc}-${ss}.xlsx`);
-    };
-    return (React.createElement("div", { className: "fade" },
-        React.createElement("div", { style: { background: 'linear-gradient(135deg,#1d4ed8,#3b82f6)', borderRadius: '12px', padding: '14px 18px', marginBottom: '14px', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' } },
-            React.createElement("div", null,
-                React.createElement("div", { style: { fontWeight: '900', fontSize: '16px' } }, "\uD83D\uDCC5 Timetable"),
-                React.createElement("div", { style: { fontSize: '12px', color: 'rgba(255,255,255,.75)', marginTop: '2px' } }, "Class Schedule Management")),
-            React.createElement("div", { style: { display: 'flex', gap: '6px', flexWrap: 'wrap' } },
-                ['class', 'teacher'].map(v => (React.createElement("button", { key: v, onClick: () => setView(v), style: { background: view === v ? 'rgba(255,255,255,.25)' : 'rgba(255,255,255,.1)', border: '1px solid rgba(255,255,255,.3)', borderRadius: '8px', padding: '5px 12px', color: '#fff', fontSize: '12px', fontWeight: '700', cursor: 'pointer' } }, v === 'class' ? '🏫 Class-wise' : '👤 Teacher-wise'))),
-                saved && React.createElement("span", { style: { background: '#22c55e', borderRadius: '8px', padding: '5px 10px', fontSize: '11px', fontWeight: '700' } }, "\u2705 Saved!"))),
-        view === 'class' && (React.createElement("div", { className: "card" },
-            React.createElement("div", { style: { display: 'flex', gap: '8px', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap' } },
-                React.createElement("div", null,
-                    React.createElement("label", { className: "label" }, "Class"),
-                    React.createElement("select", { className: "select", style: { width: '90px' }, value: sc, onChange: e => { const c = e.target.value; setSc(c); setSs((accessList === null ? (sec[c] || ['A1'])[0] : (accessList.find(x => x.class === c) || { section: 'A1' }).section)); setEditing(null); } }, (accessList === null ? cls : [...new Set(accessList.map(x => x.class))]).map(c => React.createElement("option", { key: c, value: c },
-                        "Class ",
-                        c)))),
-                React.createElement("div", null,
-                    React.createElement("label", { className: "label" }, "Section"),
-                    React.createElement("select", { className: "select", style: { width: '90px' }, value: ss, onChange: e => { setSs(e.target.value); setEditing(null); } }, (accessList === null ? (sec[sc] || []) : accessList.filter(x => x.class === sc).map(x => x.section)).map(s => React.createElement("option", { key: s, value: s }, s)))),
-                React.createElement("div", { style: { marginLeft: 'auto', display: 'flex', gap: '6px' } },
-                    React.createElement("button", { className: "btn btn-sm", style: { background: '#16a34a', color: '#fff', border: 'none' }, onClick: exportTT },
-                        React.createElement("i", { className: "fas fa-file-excel" }),
-                        "Export"),
-                    React.createElement("button", { className: "btn btn-sm btn-ghost", onClick: () => window.print() },
-                        React.createElement("i", { className: "fas fa-print" }),
-                        "Print"))),
-            React.createElement("div", { style: { background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '8px', padding: '8px 12px', marginBottom: '12px', fontSize: '12px', color: '#1d4ed8', fontWeight: '700' } },
-                "\uD83D\uDCCC Today: ",
-                today,
-                " \u2014 ",
-                PERIODS.map(p => { const c = getCell(today, p); return c.subject ? c.subject : null; }).filter(Boolean).join(' → ') || 'No classes set'),
-            React.createElement("div", { style: { overflowX: 'auto' } },
-                React.createElement("table", { style: { width: '100%', borderCollapse: 'collapse', fontSize: '12px', minWidth: '600px' } },
-                    React.createElement("thead", null,
-                        React.createElement("tr", null,
-                            React.createElement("th", { style: { padding: '8px 10px', background: '#0f172a', color: '#fff', borderRadius: '8px 0 0 0', textAlign: 'left', width: '100px', fontSize: '11px' } }, "Period"),
-                            DAYS.map(d => (React.createElement("th", { key: d, style: { padding: '8px 6px', background: d === today ? '#0f766e' : '#0f172a', color: '#fff', textAlign: 'center', fontSize: '11px', fontWeight: d === today ? '900' : '700' } },
-                                d.slice(0, 3),
-                                d === today && React.createElement("span", { style: { display: 'block', fontSize: '9px', color: '#5eead4' } }, "Today")))))),
-                    React.createElement("tbody", null, PERIODS.map((p, pi) => {
-                        const isBreak = p === 4;
-                        if (isBreak)
-                            return (React.createElement("tr", { key: "break" },
-                                React.createElement("td", { colSpan: 7, style: { padding: '5px 10px', background: '#fef9c3', border: '1px solid #fde68a', textAlign: 'center', fontSize: '11px', fontWeight: '700', color: '#92400e' } }, "\u2615 Break \u2014 10:15 to 10:30")));
-                        return (React.createElement("tr", { key: p, style: { borderBottom: '1px solid #f1f5f9' } },
-                            React.createElement("td", { style: { padding: '6px 10px', background: '#f8fafc', fontWeight: '700', fontSize: '11px', verticalAlign: 'top' } },
-                                React.createElement("div", null,
-                                    "P",
-                                    p),
-                                React.createElement("div", { style: { fontSize: '9px', color: '#94a3b8', fontWeight: '400' } }, PERIOD_TIMES[pi])),
-                            DAYS.map(d => {
-                                const cell = getCell(d, p);
-                                const isEd = editing && editing.day === d && editing.period === p;
-                                const bg = cell.subject ? getColor(cell.subject) + '22' : 'transparent';
-                                const bc = cell.subject ? getColor(cell.subject) + '66' : '#e2e8f0';
-                                return (React.createElement("td", { key: d, style: { padding: '4px', border: '1px solid #f1f5f9', verticalAlign: 'top', background: d === today ? '#f0fdf4' : 'transparent' } }, isEd ? (React.createElement("div", { style: { display: 'grid', gap: '3px', minWidth: '110px' } },
-                                    React.createElement("select", { style: { fontSize: '10px', padding: '3px', border: '1px solid #e2e8f0', borderRadius: '5px', outline: 'none' }, value: editVal.subject, onChange: e => setEditVal(v => ({ ...v, subject: e.target.value })) },
-                                        React.createElement("option", { value: "" }, "-- Subject --"),
-                                        subjects.map(s => React.createElement("option", { key: s, value: s }, s)),
-                                        React.createElement("option", { value: "P.T." }, "P.T."),
-                                        React.createElement("option", { value: "Drawing" }, "Drawing"),
-                                        React.createElement("option", { value: "G.K." }, "G.K."),
-                                        React.createElement("option", { value: "Break" }, "Break")),
-                                    React.createElement("select", { style: { fontSize: '10px', padding: '3px', border: '1px solid #e2e8f0', borderRadius: '5px', outline: 'none' }, value: editVal.teacher, onChange: e => setEditVal(v => ({ ...v, teacher: e.target.value })) },
-                                        React.createElement("option", { value: "" }, "-- Teacher --"),
-                                        users.filter(u => u.role !== 'md_primary' && u.role !== 'md_middle' && u.role !== 'md_senior').map(u => React.createElement("option", { key: u.id, value: u.name }, u.name))),
-                                    React.createElement("input", { style: { fontSize: '10px', padding: '3px', border: '1px solid #e2e8f0', borderRadius: '5px', outline: 'none' }, placeholder: "Room No.", value: editVal.room, onChange: e => setEditVal(v => ({ ...v, room: e.target.value })) }),
-                                    React.createElement("div", { style: { display: 'flex', gap: '3px' } },
-                                        React.createElement("button", { onClick: () => { setCell(d, p, editVal); setEditing(null); }, style: { flex: 1, fontSize: '10px', padding: '3px', background: '#0f766e', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer' } }, "\u2713"),
-                                        React.createElement("button", { onClick: () => { setCell(d, p, { subject: '', teacher: '', room: '' }); setEditing(null); }, style: { fontSize: '10px', padding: '3px 5px', background: '#fee2e2', color: '#dc2626', border: 'none', borderRadius: '4px', cursor: 'pointer' } }, "\u2715")))) : (React.createElement("div", { onClick: () => { if (!canEdit)
-                                        return; setEditing({ day: d, period: p }); setEditVal(cell); }, style: { minHeight: '48px', padding: '5px 6px', borderRadius: '6px', background: bg, border: `1px solid ${bc}`, cursor: canEdit ? 'pointer' : 'default', transition: 'all .15s' }, onMouseEnter: e => { if (canEdit)
-                                        e.currentTarget.style.opacity = '.8'; }, onMouseLeave: e => { e.currentTarget.style.opacity = '1'; } }, cell.subject ? (React.createElement(React.Fragment, null,
-                                    React.createElement("div", { style: { fontWeight: '800', fontSize: '11px', color: getColor(cell.subject) } }, cell.subject),
-                                    cell.teacher && React.createElement("div", { style: { fontSize: '9px', color: '#64748b', marginTop: '1px' } }, cell.teacher.split(' ')[0]),
-                                    cell.room && React.createElement("div", { style: { fontSize: '9px', color: '#94a3b8' } },
-                                        "Rm:",
-                                        cell.room))) : (canEdit && React.createElement("div", { style: { fontSize: '10px', color: '#cbd5e1', textAlign: 'center', paddingTop: '8px' } }, "+ Add"))))));
-                            })));
-                    })))),
-            canEdit && React.createElement("div", { style: { fontSize: '11px', color: '#94a3b8', marginTop: '10px', textAlign: 'center' } }, "\uD83D\uDCA1 Kisi bhi cell pe click karo to edit karo"))),
-        view === 'teacher' && (React.createElement("div", { className: "card" },
-            React.createElement("div", { style: { marginBottom: '14px' } },
-                React.createElement("label", { className: "label" }, "Teacher Select Karo"),
-                React.createElement("select", { className: "select", style: { maxWidth: '280px' }, value: selTeacher, onChange: e => setSelTeacher(e.target.value) },
-                    React.createElement("option", { value: "" }, "-- Teacher --"),
-                    users.filter(u => !['md_primary', 'md_middle', 'md_senior'].includes(u.role)).map(u => React.createElement("option", { key: u.id, value: u.name },
-                        u.name,
-                        " (",
-                        ROLES[getPrimaryRole(u)]?.label || u.role,
-                        ")")))),
-            selTeacher && (() => {
-                const ttRows = getTeacherTT();
-                if (!ttRows.length)
-                    return React.createElement("div", { className: "nodata" },
-                        React.createElement("i", { className: "fas fa-calendar-times" }),
-                        React.createElement("p", null, "Is teacher ki koi class assign nahi hui"));
-                const byDay = DAYS.reduce((a, d) => { a[d] = ttRows.filter(r => r.day === d); return a; }, {});
-                return (React.createElement("div", { style: { display: 'grid', gap: '10px' } },
-                    React.createElement("div", { style: { fontWeight: '700', color: '#1d4ed8', fontSize: '13px' } },
-                        "\uD83D\uDCCB ",
-                        selTeacher,
-                        " \u2014 Weekly Schedule (",
-                        ttRows.length,
-                        " periods)"),
-                    DAYS.map(d => {
-                        const rows = byDay[d] || [];
-                        if (!rows.length)
-                            return null;
-                        return (React.createElement("div", { key: d, style: { border: `1.5px solid ${d === today ? '#0f766e' : '#e2e8f0'}`, borderRadius: '10px', overflow: 'hidden' } },
-                            React.createElement("div", { style: { background: d === today ? '#0f766e' : '#f8fafc', padding: '8px 12px', fontWeight: '700', fontSize: '12px', color: d === today ? '#fff' : '#374151' } },
-                                d,
-                                d === today && ' — Today'),
-                            React.createElement("div", { style: { display: 'flex', gap: '6px', padding: '8px', flexWrap: 'wrap' } }, rows.map((r, i) => (React.createElement("div", { key: i, style: { background: getColor(r.subject) + '18', border: `1px solid ${getColor(r.subject)}44`, borderRadius: '8px', padding: '6px 10px', fontSize: '11px' } },
-                                React.createElement("div", { style: { fontWeight: '800', color: getColor(r.subject) } }, r.subject),
-                                React.createElement("div", { style: { color: '#64748b' } },
-                                    "P",
-                                    r.period,
-                                    " \u00B7 ",
-                                    r.time),
-                                React.createElement("div", { style: { color: '#374151', fontWeight: '700' } },
-                                    "Cls ",
-                                    r.class,
-                                    "-",
-                                    r.section),
-                                r.room && React.createElement("div", { style: { color: '#94a3b8' } },
-                                    "Rm:",
-                                    r.room)))))));
-                    })));
-            })()))));
-} 
 function Timetable({ user }) {
-    const [studioOpen, setStudioOpen] = useState(false);
-    const canManageStudio = isMDSir(user) || isPrincipal(user) || isIncharge(user) || user.role === 'developer';
-    return React.createElement("div", { className: "fade" },
-        React.createElement("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "10px", marginBottom: "12px", padding: "12px 14px", background: "#fff", border: "1px solid #e2e8f0", borderRadius: "12px" } },
-            React.createElement("div", null,
-                React.createElement("div", { style: { fontWeight: "800", color: "#1e293b", fontSize: "15px" } }, "Timetable Management"),
-                React.createElement("div", { style: { color: "#64748b", fontSize: "11px", marginTop: "3px" } }, "Existing ERP timetable and complete advanced studio")
-            ),
-            React.createElement("div", { style: { display: "flex", gap: "7px", flexWrap: "wrap" } },
-                React.createElement("button", { onClick: () => setStudioOpen(false), className: studioOpen ? "btn btn-outline" : "btn btn-primary", type: "button" }, "Existing ERP Timetable"),
-                canManageStudio && React.createElement("button", { onClick: () => setStudioOpen(true), className: studioOpen ? "btn btn-primary" : "btn btn-outline", type: "button" }, "Advanced Time Table Studio")
-            )
-        ),
-        studioOpen && canManageStudio
-            ? React.createElement("iframe", { title: "RSGA Advanced Time Table Studio", src: "https://machanicalsingh-a11y.github.io/rsga-erp/timetable-studio.html", loading: "lazy", style: { display: "block", width: "100%", height: "calc(100vh - 230px)", minHeight: "720px", border: "1px solid #dbe3ef", borderRadius: "12px", background: "#fff" } })
-            : React.createElement(LegacyTimetable, { user: user })
+    return React.createElement("div", { className: "fade", style: { width: "100%", minWidth: 0 } },
+        React.createElement("iframe", {
+            title: "RSGA Advanced Time Table Studio",
+            src: "https://machanicalsingh-a11y.github.io/rsga-erp/timetable-studio.html",
+            loading: "eager",
+            allow: "clipboard-read; clipboard-write",
+            style: {
+                display: "block",
+                width: "100%",
+                height: "calc(100dvh - 190px)",
+                minHeight: "620px",
+                border: "0",
+                borderRadius: "10px",
+                background: "#f4f6fa"
+            }
+        })
     );
 }
 
@@ -12339,16 +12111,8 @@ ReactDOM.render(React.createElement(ErrorBoundary, null,
 </script>
 <script>
 (function(){
-  var BUILD='20261221-timetable-studio-hosted';
-  try{
-    if(localStorage.getItem('__rsga_build__')!==BUILD){
-      localStorage.setItem('__rsga_build__',BUILD);
-      var jobs=[];
-      if('serviceWorker' in navigator) jobs.push(navigator.serviceWorker.getRegistrations().then(function(rs){return Promise.all(rs.map(function(r){return r.unregister();}));}));
-      if(window.caches) jobs.push(caches.keys().then(function(ks){return Promise.all(ks.map(function(k){return caches.delete(k);}));}));
-      Promise.all(jobs).catch(function(){}).then(function(){ if(jobs.length) location.reload(); });
-    }
-  }catch(e){}
+  var BUILD='20261221-timetable-studio-replace';
+  try { localStorage.setItem('__rsga_build__', BUILD); } catch(e) {}
 })();
 if('serviceWorker' in navigator){
   window.addEventListener('load', ()=>{
