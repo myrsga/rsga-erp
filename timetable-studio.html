@@ -1,0 +1,1251 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Time Table Studio</title>
+<meta name="claude:search" content="School timetable maker. Auto-generates class and teacher time tables, locks fixed periods, hands over a leaving teacher's periods, and arranges substitute teachers when someone is absent. Also called timetable scheduler or arrangement software.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Space+Grotesk:wght@500;600&display=swap">
+<style>html{color-scheme:light dark}body{margin:0}[hidden]{display:none!important}
+/* Layout concept: a calm navy-and-gold school-office tool. Sticky header + tab bar, one working surface below, dense but readable grids. */
+:root{
+  --bg:#F4F6FA; --surface:#FFFFFF; --surface2:#EDF0F6; --ink:#14213D; --muted:#5B6780; --line:#D9DFEB;
+  --accent:#1E3A6E; --accent-ink:#FFFFFF; --accent-soft:#E3EAF8; --gold:#B88512; --gold-soft:#FBF0D2;
+  --ok:#1B7F55; --ok-soft:#DFF3EA; --warn:#9A6200; --warn-soft:#FCEFD2; --bad:#B3261E; --bad-soft:#FBE3E0;
+  --hl:#FFE98A; --tl:93%; --ts:55%;
+  --f-body:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif; --f-head:'Space Grotesk','Inter',system-ui,sans-serif; --f-mono:ui-monospace,'SF Mono',Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0D1526; --surface:#152038; --surface2:#1C2947; --ink:#E7ECF7; --muted:#9AA7C4; --line:#2B3A5E;
+  --accent:#8FB1F2; --accent-ink:#0D1526; --accent-soft:#223357; --gold:#E2B654; --gold-soft:#3A3014;
+  --ok:#5FD3A0; --ok-soft:#173A2D; --warn:#EDB659; --warn-soft:#3B2E12; --bad:#FF8B80; --bad-soft:#44201F;
+  --hl:#6B5A10; --tl:22%; --ts:35%; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0D1526; --surface:#152038; --surface2:#1C2947; --ink:#E7ECF7; --muted:#9AA7C4; --line:#2B3A5E;
+  --accent:#8FB1F2; --accent-ink:#0D1526; --accent-soft:#223357; --gold:#E2B654; --gold-soft:#3A3014;
+  --ok:#5FD3A0; --ok-soft:#173A2D; --warn:#EDB659; --warn-soft:#3B2E12; --bad:#FF8B80; --bad-soft:#44201F;
+  --hl:#6B5A10; --tl:22%; --ts:35%; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:14px;line-height:1.45}
+.wrap{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));max-width:1900px;margin:0 auto}
+header.top{background:var(--accent);color:var(--accent-ink)}
+header.top .wrap{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-block:10px}
+header.top h1{font:600 18px/1.2 var(--f-head);margin:0;letter-spacing:.01em}
+header.top small{opacity:.8;display:block;font-size:12px}
+header.top .sp{flex:1}
+nav.tabs{background:var(--surface);border-bottom:1px solid var(--line);position:sticky;top:env(safe-area-inset-top,0px);z-index:5}
+nav.tabs .wrap{display:flex;gap:2px;overflow-x:auto}
+nav.tabs button{background:none;border:0;border-bottom:3px solid transparent;color:var(--muted);font:600 13px var(--f-body);padding:12px 14px;cursor:pointer;white-space:nowrap}
+nav.tabs button[aria-selected=true]{color:var(--accent);border-color:var(--gold)}
+nav.tabs button:hover{color:var(--ink)}
+main{padding-block:16px 60px}
+h2{font:600 20px/1.2 var(--f-head);margin:0 0 4px}
+h3{font:600 15px/1.3 var(--f-head);margin:0 0 8px}
+p.hint{color:var(--muted);margin:0 0 12px;max-width:80ch}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.bar .sp{flex:1}
+button,select,input,textarea{font:inherit;color:inherit}
+.btn{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:7px 12px;cursor:pointer;font-weight:600;font-size:13px}
+.btn:hover{border-color:var(--accent)}
+.btn.pri{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn.gold{background:var(--gold-soft);border-color:var(--gold);color:var(--ink)}
+.btn.danger{color:var(--bad);border-color:var(--bad)}
+.btn.sm{padding:3px 8px;font-size:12px}
+.btn:disabled{opacity:.5;cursor:default}
+header.top .btn{background:transparent;color:var(--accent-ink);border-color:rgba(255,255,255,.45)}
+select,input[type=text],input[type=number],input[type=date],input[type=search],textarea{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:6px 8px;max-width:100%}
+textarea{width:100%;font-family:var(--f-mono);font-size:12px}
+input[type=number]{width:70px}
+label.f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted);font-weight:600}
+label.f>*:not(span){color:var(--ink);font-weight:400}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px;margin-bottom:14px;min-width:0}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
+.pill{display:inline-flex;align-items:center;gap:5px;border-radius:99px;padding:2px 9px;font-size:12px;font-weight:600;background:var(--surface2);color:var(--muted)}
+.pill.ok{background:var(--ok-soft);color:var(--ok)} .pill.bad{background:var(--bad-soft);color:var(--bad)} .pill.warn{background:var(--warn-soft);color:var(--warn)} .pill.gold{background:var(--gold-soft);color:var(--gold)}
+.scroll{overflow:auto;border:1px solid var(--line);border-radius:8px;background:var(--surface);max-height:calc(100vh - 220px)}
+table.tt{border-collapse:separate;border-spacing:0;font-size:12px}
+table.tt th,table.tt td{border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:0;vertical-align:top}
+table.tt thead th{position:sticky;top:0;background:var(--surface2);z-index:2;padding:6px 4px;font-weight:700;min-width:96px;text-align:center}
+table.tt thead th small{display:block;font-weight:400;color:var(--muted);font-size:10px}
+table.tt th.pc{position:sticky;left:0;background:var(--surface2);z-index:3;min-width:54px;text-align:center;padding:4px;font-family:var(--f-mono)}
+table.tt thead th.pc{z-index:4}
+table.tt th.pc small{display:block;color:var(--muted);font-size:10px}
+td.cell{height:46px;cursor:pointer;position:relative;background:hsl(var(--h,220) var(--ts) var(--tl))}
+td.cell.empty{background:repeating-linear-gradient(45deg,transparent 0 6px,var(--surface2) 6px 7px);color:var(--muted)}
+td.cell:hover{outline:2px solid var(--accent);outline-offset:-2px;z-index:1}
+td.cell .in{padding:3px 5px}
+td.cell .sb{font-size:10.5px;color:var(--muted);line-height:1.2}
+td.cell .tn{font-weight:700;line-height:1.2}
+td.cell.hl{background:var(--hl)!important}
+td.cell.clash{box-shadow:inset 0 0 0 2px var(--bad)}
+td.cell .ic{position:absolute;right:3px;top:2px;font-size:10px;display:flex;gap:2px}
+td.cell.lock{box-shadow:inset 3px 0 0 var(--gold)}
+td.cell.lock.clash{box-shadow:inset 0 0 0 2px var(--bad),inset 3px 0 0 var(--gold)}
+td.brk{background:var(--surface2);text-align:center;color:var(--muted);font-size:11px;letter-spacing:.2em;text-transform:uppercase;padding:3px}
+td.free{color:var(--muted);text-align:center;background:var(--ok-soft);font-size:11px}
+.lg{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin:8px 0}
+table.list{width:100%;border-collapse:collapse;font-size:13px}
+table.list th{text-align:left;font-size:12px;color:var(--muted);padding:6px 8px;border-bottom:2px solid var(--line);position:sticky;top:0;background:var(--surface)}
+table.list td{padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+table.list tr:hover td{background:var(--surface2)}
+.tbl-sc{overflow:auto;max-height:560px;border:1px solid var(--line);border-radius:8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);border-radius:99px;padding:3px 10px;background:var(--surface);cursor:pointer;font-size:12px;font-weight:600;user-select:none}
+.chip.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.chip.off{text-decoration:line-through;opacity:.55}
+.chip.dim{opacity:.4;cursor:default}
+.msg{border-radius:8px;padding:10px 12px;margin-bottom:12px;border:1px solid var(--line);background:var(--surface)}
+.msg.ok{background:var(--ok-soft);border-color:var(--ok)} .msg.bad{background:var(--bad-soft);border-color:var(--bad)} .msg.warn{background:var(--warn-soft);border-color:var(--warn)}
+.msg ul{margin:6px 0 0;padding-left:18px}
+.ov{position:fixed;inset:0;background:rgba(8,14,28,.55);z-index:50;display:flex;align-items:flex-start;justify-content:center;padding:max(20px,env(safe-area-inset-top,0px)) 12px 20px;overflow:auto}
+.modal{background:var(--surface);border:1px solid var(--line);border-radius:10px;width:min(560px,100%);padding:16px;box-shadow:0 20px 50px rgba(0,0,0,.35)}
+.modal.wide{width:min(900px,100%)}
+.modal h3{font-size:17px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px}
+.row>*{min-width:0}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:max(18px,env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:8px;z-index:60;font-weight:600;max-width:90vw}
+.warnline{color:var(--bad);font-size:12px;margin:4px 0}
+.okline{color:var(--ok);font-size:12px;margin:4px 0}
+.muted{color:var(--muted)} .nowrap{white-space:nowrap}
+.sel-wide{min-width:240px}
+.ugrid{display:grid;grid-template-columns:auto repeat(auto-fill,minmax(54px,1fr));gap:4px;align-items:center}
+.ugrid .tg{height:30px;border:1px solid var(--line);border-radius:5px;background:var(--surface);cursor:pointer;font-size:11px}
+.ugrid .tg.on{background:var(--bad-soft);border-color:var(--bad);color:var(--bad)}
+.kbd{font-family:var(--f-mono);font-size:11px;background:var(--surface2);padding:1px 5px;border-radius:4px}
+td.cell:focus-visible,.btn:focus-visible,.chip:focus-visible{outline:3px solid var(--gold);outline-offset:-3px}
+td.cell[draggable=true]{cursor:grab}
+td.dnd-ok{outline:2px dashed var(--ok);outline-offset:-2px;background:var(--ok-soft)!important}
+td.dnd-no{opacity:.35}
+.sheets{display:grid;gap:18px}
+.sheet{background:#fff;color:#111;border:1px solid var(--line);border-radius:6px;padding:16px;break-after:page}
+.sh-h{display:flex;justify-content:space-between;gap:12px;border-bottom:2px solid #1E3A6E;padding-bottom:8px;margin-bottom:10px;flex-wrap:wrap}
+.sh-s{font:600 17px var(--f-head);color:#1E3A6E}
+.sh-t{width:100%;border-collapse:collapse;font-size:13px}.sh-t th,.sh-t td{border:1px solid #9aa5bd;padding:5px 8px;text-align:left;vertical-align:top}.sh-t th{background:#E3EAF8}.sh-t tr.br td{background:#f1f1f1;text-align:center;letter-spacing:.2em;text-transform:uppercase;font-size:11px}.sh-t span{color:#444;font-size:12px}.sheet .muted{color:#555}
+@media print{@page{size:A4 landscape;margin:10mm}.sheet{border:0;padding:0}main{padding:0}.sheets{display:block}}
+@media (max-width:640px){td.cell{height:auto}.scroll{max-height:none}}
+@media print{header.top,nav.tabs,.bar,.noprint,.toast{display:none!important}.scroll,.tbl-sc{max-height:none;overflow:visible}body{background:#fff;color:#000}}
+
+.asheet-wrap{overflow:auto;margin-bottom:12px}
+.asheet{background:#fff;color:#14213D;border:1px solid var(--line);border-radius:6px;padding:16px 18px;width:min(210mm,100%);margin:0 auto;font-size:12px}
+.asheet .ah{border-bottom:3px solid #1E3A6E;padding-bottom:5px;margin-bottom:7px;display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap}
+.asheet h1{margin:0;font:700 17px var(--f-head);color:#1E3A6E}.asheet .as{font-size:11px;color:#5B6780}.asheet .adt{font-size:14px;font-weight:700;color:#1E3A6E}
+.asheet .abs{background:#FBE3E0;border:1px solid #B3261E;color:#14213D;border-radius:5px;padding:4px 8px;margin-bottom:8px;font-size:11px}.asheet .abs b{color:#B3261E}
+.asheet table{border-collapse:collapse;width:100%}.asheet thead{display:table-header-group}.asheet tr{break-inside:avoid}
+.asheet th,.asheet td{border:1px solid #8f9bb5;padding:3px 5px;vertical-align:middle;background:#fff;color:#14213D;position:static;min-width:0}
+.asheet th{background:#1E3A6E;color:#fff;font-size:10px;text-align:left}
+.asheet td.nm{font-size:13px;font-weight:700;color:#1E3A6E;background:#F1F4FB;width:27%}
+.asheet .lt{display:inline-block;width:17px;height:17px;line-height:17px;text-align:center;background:#C99A2E;color:#fff;border-radius:3px;font-size:10.5px;margin-right:5px}.asheet .lt.g{background:transparent;color:transparent}
+.asheet .pp{display:inline-block;min-width:30px;text-align:center;background:#1E3A6E;color:#fff;border-radius:4px;padding:1px 4px;font-weight:700;font-size:12px}
+.asheet td.cl{font-weight:700;width:15%}.asheet td.pe{width:9%;text-align:center}.asheet td.sg{width:15%}.asheet tr.ft td{border-top:2.5px solid #1E3A6E}
+.asheet .aft{margin-top:10px;font-size:10px;color:#5B6780}
+@media print{
+body.pa #view>*:not(.asheet-wrap){display:none!important}
+body.pa .asheet-wrap{overflow:visible;margin:0}
+body.pa .asheet{border:0;border-radius:0;padding:0;width:100%;margin:0}}
+
+</style></head><body>
+<header class="top"><div class="wrap"><div><h1>Time Table Studio</h1><small id="school"></small></div><span class="sp"></span><button class="btn" id="undo" title="Ctrl+Z">↶ Undo</button></div></header>
+<nav class="tabs"><div class="wrap" id="tabs" role="tablist"></div></nav>
+<main class="wrap" id="app"><div id="saveflag"></div><div id="view"></div></main>
+<div id="modal"></div><div id="toast" class="toast" hidden></div><datalist id="subjlist"></datalist>
+<script>
+/* ===== TT ENGINE: timetable generator, validator, arrangement (substitution) ===== */
+const TT = (() => {
+  'use strict';
+  const cellKey = (d, p, c) => d + '|' + p + '|' + c;
+  const slotKey = (d, p) => d + '|' + p;
+  const teachingPeriods = st => st.periods.filter(p => !p.brk);
+  function rng(seed) { let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+  // ---------- lessons from grid ----------
+  function lessonsOf(st) {
+    const m = new Map();
+    for (const k in st.grid) {
+      const [d, p, c] = k.split('|'); const cell = st.grid[k];
+      const lk = d + '|' + p + '|' + cell.req;
+      let l = m.get(lk);
+      if (!l) { l = { day: d, pid: p, req: cell.req, classes: [], lock: false }; m.set(lk, l); }
+      l.classes.push(c); if (cell.lock) l.lock = true;
+    }
+    return [...m.values()];
+  }
+  const reqMap = st => new Map(st.reqs.map(r => [r.id, r]));
+  const isMir = (st, pid) => !!(st.mirrors && st.mirrors[pid]);
+  const placedCount = st => { const c = {}; for (const l of lessonsOf(st)) if (!isMir(st, l.pid)) c[l.req] = (c[l.req] || 0) + 1; return c; };
+
+  // ---------- validation ----------
+  function validate(st) {
+    const issues = []; const R = reqMap(st); const T = new Map(st.teachers.map(t => [t.id, t]));
+    const lessons = lessonsOf(st); const bySlot = new Map();
+    for (const l of lessons) {
+      const r = R.get(l.req);
+      if (!r) { issues.push({ type: 'orphan', msg: `Cell requirement missing (${l.day} P${l.pid})`, day: l.day, pid: l.pid, classes: l.classes }); continue; }
+      const sk = slotKey(l.day, l.pid); if (!bySlot.has(sk)) bySlot.set(sk, new Map());
+      const tm = bySlot.get(sk); if (!tm.has(r.teacher)) tm.set(r.teacher, []); tm.get(r.teacher).push(l);
+      const t = T.get(r.teacher);
+      if (t && t.blocked && t.blocked[sk]) issues.push({ type: 'blocked', msg: `${t.name} is slot par available nahi hai (${l.day} P${l.pid})`, day: l.day, pid: l.pid, teacher: r.teacher, classes: l.classes });
+      for (const c of r.classes) if (!l.classes.includes(c)) issues.push({ type: 'jointgap', msg: `Joint period adhoora: ${r.classes.join('+')} (${l.day} P${l.pid})`, day: l.day, pid: l.pid, classes: l.classes });
+    }
+    for (const [sk, tm] of bySlot) for (const [t, ls] of tm) if (ls.length > 1) {
+      const [d, p] = sk.split('|');
+      issues.push({ type: 'clash', msg: `${T.get(t)?.name} ek hi time par ${ls.map(x => x.classes.join('+')).join(' aur ')} me hai (${d} P${p})`, day: d, pid: p, teacher: t, classes: ls.flatMap(x => x.classes) });
+    }
+    const pc = placedCount(st);
+    for (const r of st.reqs) {
+      const n = pc[r.id] || 0;
+      if (n < r.n) issues.push({ type: 'missing', msg: `${r.classes.join('+')} ${r.subject} (${T.get(r.teacher)?.name}): ${r.n - n} period baaki`, req: r.id, missing: r.n - n });
+      if (!T.get(r.teacher)) issues.push({ type: 'noteacher', msg: `${r.classes.join('+')} ${r.subject}: teacher nahi mila`, req: r.id });
+    }
+    for (const t of st.teachers) if (t.maxDay) for (const d of st.days) {
+      let c = 0; for (const p of teachingPeriods(st)) { const tm = bySlot.get(slotKey(d, p.id)); if (tm && tm.has(t.id)) c++; }
+      if (c > t.maxDay) issues.push({ type: 'maxday', msg: `${t.name}: ${d} ko ${c} periods (limit ${t.maxDay})`, teacher: t.id, day: d });
+    }
+    return issues;
+  }
+
+  // ---------- generator (min-conflicts + tabu, then local improvement) ----------
+  function generate(st, opts = {}) {
+    const o = Object.assign({ mode: 'fresh', timeMs: 3000, seed: (Date.now() & 0xffffff), stick: 0 }, opts);
+    const t0 = Date.now(); const rand = rng(o.seed);
+    const D = st.days.length, tp = teachingPeriods(st).filter(p => !isMir(st, p.id)), P = tp.length, S = D * P;
+    const pIdx = new Map(tp.map((p, i) => [p.id, i]));
+    const C = st.classes.length, cI = new Map(st.classes.map((c, i) => [c.id, i]));
+    const Tn = st.teachers.length, tI = new Map(st.teachers.map((t, i) => [t.id, i]));
+    const R = reqMap(st);
+    const blocked = st.teachers.map(t => { const a = new Uint8Array(S); st.days.forEach((d, di) => tp.forEach((p, pi) => { if (t.blocked && t.blocked[slotKey(d, p.id)]) a[di * P + pi] = 1; })); return a; });
+    const maxDay = st.teachers.map(t => t.maxDay || 0);
+    const ctIdx = st.classes.map(c => c.classTeacher ? (tI.has(c.classTeacher) ? tI.get(c.classTeacher) : -1) : -1);
+    const maxConsec = (st.settings && st.settings.maxConsec) || 0;
+
+    // build lesson list
+    const L = []; const cOcc = Array.from({ length: C }, () => new Int32Array(S).fill(-1)); const tOcc = Array.from({ length: Tn }, () => new Int32Array(S).fill(-1));
+    const reqIdx = new Map(st.reqs.map((r, i) => [r.id, i]));
+    const reqDay = st.reqs.map(() => new Int32Array(D)); const tDay = Array.from({ length: Tn }, () => new Int32Array(D));
+    const keptByReq = {}; const lockConflicts = [];
+    const old = lessonsOf(st);
+    const mkLesson = (r, slot, locked, pref) => ({ id: L.length, req: r.id, ri: reqIdx.get(r.id), cl: r.classes.filter(c => cI.has(c)).map(c => cI.get(c)), t: tI.has(r.teacher) ? tI.get(r.teacher) : -1, slot: -1, locked, pref: pref ?? -1 });
+    const wS = new Int32Array(S).fill(1); for (let s = 0; s < S; s++) { const pid = tp[s % P].id; for (const mp in (st.mirrors || {})) if (st.mirrors[mp] === pid) wS[s] = 2; }
+    const place = (l, s) => { l.slot = s; const d = (s / P) | 0; for (const c of l.cl) cOcc[c][s] = l.id; if (l.t >= 0) tOcc[l.t][s] = l.id; reqDay[l.ri][d]++; if (l.t >= 0) tDay[l.t][d] += wS[s]; };
+    const unplace = l => { const s = l.slot; const d = (s / P) | 0; for (const c of l.cl) cOcc[c][s] = -1; if (l.t >= 0) tOcc[l.t][s] = -1; reqDay[l.ri][d]--; if (l.t >= 0) tDay[l.t][d] -= wS[s]; l.slot = -1; };
+    const conflictsAt = (l, s) => { const set = new Set(); for (const c of l.cl) { const x = cOcc[c][s]; if (x >= 0 && x !== l.id) set.add(x); } if (l.t >= 0) { const x = tOcc[l.t][s]; if (x >= 0 && x !== l.id) set.add(x); } return set; };
+    const validSlot = (l, s) => {
+      if (l.t < 0) return false; if (blocked[l.t][s]) return false;
+      const cs = conflictsAt(l, s); for (const x of cs) if (L[x].locked) return false;
+      if (maxDay[l.t]) { const d = (s / P) | 0; let cnt = tDay[l.t][d]; for (const x of cs) if (L[x].t === l.t) cnt -= wS[L[x].slot]; if (cnt + wS[s] > maxDay[l.t]) return false; }
+      return true;
+    };
+    const soft = (l, s) => {
+      const d = (s / P) | 0, pi = s % P; let c = 0; const r = st.reqs[l.ri];
+      if (D > 1) { const cap = Math.ceil(r.n / D); const cnt = reqDay[l.ri][d]; if (cnt >= cap) c += 10 * (cnt - cap + 1); c += 0.4 * tDay[l.t][d]; }
+      if (l.cl.length === 1 && ctIdx[l.cl[0]] === l.t && pi === 0) c -= 2;
+      if (l.pref >= 0 && s === l.pref) c -= o.stick;
+      if (maxConsec) { let run = 1, k = pi - 1; while (k >= 0 && tOcc[l.t][d * P + k] >= 0) { run++; k--; } k = pi + 1; while (k < P && tOcc[l.t][d * P + k] >= 0) { run++; k++; } if (run > maxConsec) c += 4 * (run - maxConsec); }
+      return c;
+    };
+    const pending = [];
+    // 1. existing lessons
+    for (const ol of old) {
+      const r = R.get(ol.req); if (!r) continue; const di = st.days.indexOf(ol.day), pi = pIdx.get(ol.pid); if (di < 0 || pi === undefined) continue;
+      const s = di * P + pi;
+      const keep = ol.lock || o.mode === 'fill';
+      const l = mkLesson(r, s, !!ol.lock, s); L.push(l);
+      if (!keep) { if (o.mode === 'fresh') { l.pref = o.stick ? s : -1; pending.push(l); } continue; }
+      const cs = conflictsAt(l, s);
+      if (cs.size || l.t < 0 || (blocked[l.t] && blocked[l.t][s] && !ol.lock)) { if (ol.lock) { lockConflicts.push(`${r.classes.join('+')} ${r.subject} (${ol.day} P${ol.pid}) locked hai par clash hai`); } else pending.push(l); continue; }
+      place(l, s); keptByReq[r.id] = (keptByReq[r.id] || 0) + 1;
+    }
+    // drop lessons beyond n (kept) – count only up to n; extras stay (user choice)
+    // 2. remaining lessons
+    for (const r of st.reqs) {
+      // 'pending' from old unplaced count toward need as well
+      const have = keptByReq[r.id] || 0;
+      const inPending = pending.filter(x => x.req === r.id).length;
+      const need = r.n - have - inPending;
+      for (let i = 0; i < need; i++) { const l = mkLesson(r, -1, false, -1); L.push(l); pending.push(l); }
+      // in fresh mode with pending > n - have, trim extras
+      if (inPending > r.n - have) { let extra = inPending - (r.n - have); for (let i = pending.length - 1; i >= 0 && extra > 0; i--) if (pending[i].req === r.id && pending[i].slot < 0) { pending.splice(i, 1); extra--; } }
+    }
+    const lessonsTotal = L.filter(l => l.slot >= 0 || pending.includes(l)).length;
+    // teacher load ratio for ordering
+    const tLoad = new Float64Array(Tn); for (const l of L) if (l.t >= 0 && (l.slot >= 0 || pending.includes(l))) tLoad[l.t]++;
+    const tOrder = l => l.cl.length * 5 + (l.t >= 0 ? tLoad[l.t] / Math.max(1, S - blocked[l.t].reduce((a, b) => a + b, 0)) * 20 : 0);
+
+    function solve(timeEnd) {
+      const stuck = []; const order = pending.filter(l => l.slot < 0).sort((a, b) => tOrder(b) - tOrder(a) + (rand() - 0.5) * 2);
+      const tabu = new Map();
+      const bestSlot = (l, allowConf, iter) => {
+        let best = -1, bs = 1e9;
+        for (let s = 0; s < S; s++) {
+          if (!validSlot(l, s)) continue; const cs = conflictsAt(l, s);
+          if (!allowConf && cs.size) continue;
+          let sc = soft(l, s) + rand() * 0.8; let w = 0; for (const x of cs) w += 1 + L[x].cl.length * 0.3; sc += w * 10;
+          if (allowConf) { const tb = tabu.get(l.id * S + s); if (tb && tb > iter) sc += 60; }
+          if (sc < bs) { bs = sc; best = s; }
+        }
+        return best;
+      };
+      for (const l of order) { const s = bestSlot(l, false, 0); if (s >= 0) place(l, s); else stuck.push(l); }
+      let iter = 0; const maxIter = 60000;
+      while (stuck.length && iter < maxIter && Date.now() < timeEnd) {
+        iter++; const i = (rand() * stuck.length) | 0; const l = stuck[i];
+        const s = bestSlot(l, true, iter); if (s < 0) { if (rand() < 0.02) stuck.splice(i, 1); continue; }
+        const cs = conflictsAt(l, s); stuck.splice(i, 1);
+        for (const x of cs) { const e = L[x]; unplace(e); tabu.set(e.id * S + s, iter + 8 + ((rand() * 10) | 0)); stuck.push(e); }
+        place(l, s);
+      }
+      return stuck;
+    }
+    // improvement: re-insert / swap
+    function improve(timeEnd) {
+      const movable = L.filter(l => l.slot >= 0 && !l.locked);
+      if (!movable.length) return;
+      let it = 0;
+      while (Date.now() < timeEnd && it < 600000) {
+        it++; const a = movable[(rand() * movable.length) | 0]; if (a.slot < 0) continue;
+        const s1 = a.slot; unplace(a); const cur = soft(a, s1); let best = s1, bs = cur;
+        for (let s = 0; s < S; s++) { if (s === s1 || !validSlot(a, s) || conflictsAt(a, s).size) continue; const c = soft(a, s); if (c < bs - 1e-9) { bs = c; best = s; } }
+        place(a, best);
+        if (best === s1 && a.cl.length === 1) { // try swap with another lesson in same class
+          const b = movable[(rand() * movable.length) | 0]; if (b === a || b.slot < 0 || b.cl.length !== 1 || b.cl[0] !== a.cl[0] || b.locked) continue;
+          const sa = a.slot, sb = b.slot; if (sa === sb) continue;
+          unplace(a); unplace(b);
+          const before = soft(a, sa) + soft(b, sb); let done = false;
+          if (validSlot(a, sb) && !conflictsAt(a, sb).size) {
+            const cA = soft(a, sb); place(a, sb);
+            if (validSlot(b, sa) && !conflictsAt(b, sa).size && cA + soft(b, sa) < before - 1e-9) { place(b, sa); done = true; } else unplace(a);
+          }
+          if (!done) { place(a, sa); place(b, sb); }
+        }
+      }
+    }
+    // run with restarts
+    let bestSnap = null; const timeEnd = t0 + o.timeMs; let stuckFinal = [];
+    const snapshot = () => L.map(l => l.slot);
+    const restore = snap => { for (const l of L) if (l.slot >= 0) unplace(l); snap.forEach((s, i) => { if (s >= 0) place(L[i], s); }); };
+    let attempt = 0; const baseSlots = snapshot();
+    while (true) {
+      attempt++;
+      const stuck = solve(Math.min(timeEnd, Date.now() + Math.max(700, o.timeMs / 3)));
+      const placed = L.filter(l => l.slot >= 0).length;
+      if (!bestSnap || placed > bestSnap.placed) { bestSnap = { placed, snap: snapshot(), stuck: stuck.map(x => x.id) }; }
+      if (!stuck.length || Date.now() > timeEnd - 200) break;
+      // restart: unplace all non-locked, non-kept
+      for (const l of L) if (l.slot >= 0 && !l.locked && pending.includes(l)) unplace(l);
+    }
+    restore(bestSnap.snap);
+    const stuckIds = L.filter(l => l.slot < 0 && pending.includes(l));
+    if (!stuckIds.length) improve(Date.now() + Math.max(1500, o.timeMs / 2));
+    // build grid
+    const grid = {};
+    for (const l of L) if (l.slot >= 0) { const d = st.days[(l.slot / P) | 0], p = tp[l.slot % P].id; for (const ci of l.cl) { const g = { req: l.req }; if (l.locked) g.lock = true; grid[cellKey(d, p, st.classes[ci].id)] = g; } }
+    for (const mp in (st.mirrors || {})) { const bp = st.mirrors[mp]; for (const k of Object.keys(grid)) { const [d, p, c] = k.split('|'); if (p === bp) grid[cellKey(d, mp, c)] = Object.assign({}, grid[k]); } }
+    // unplaced diagnostics
+    const missing = {}; for (const l of stuckIds) missing[l.req] = (missing[l.req] || 0) + 1;
+    const unplaced = Object.keys(missing).map(rid => {
+      const r = R.get(rid), reasons = []; const t = st.teachers.find(x => x.id === r.teacher);
+      const tload = st.reqs.filter(x => x.teacher === r.teacher).reduce((a, x) => a + x.n, 0);
+      const avail = S - (t ? blocked[tI.get(t.id)].reduce((a, b) => a + b, 0) : 0);
+      if (t && tload > avail) reasons.push(`${t.name} ke ${tload} periods hain par sirf ${avail} slots available`);
+      for (const c of r.classes) { const cl = st.reqs.filter(x => x.classes.includes(c)).reduce((a, x) => a + x.n, 0); if (cl > S) reasons.push(`${c} ke ${cl} periods hain par slots ${S}`); }
+      if (!reasons.length) reasons.push('Class aur teacher dono ke common free slot nahi mile (locks / max-per-day / unavailable slots check karein)');
+      return { req: rid, count: missing[rid], label: `${r.classes.join('+')} · ${r.subject} · ${t ? t.name : '?'}`, reasons };
+    });
+    return { grid, placed: L.filter(l => l.slot >= 0 && (pending.includes(l) || true)).length, total: lessonsTotal, unplaced, lockConflicts, ms: Date.now() - t0, attempts: attempt };
+  }
+
+  // ---------- teacher changes ----------
+  function reassign(st, reqIds, toTeacher) {
+    const ids = new Set(reqIds); const T = st.teachers.find(t => t.id === toTeacher); const removed = [];
+    for (const r of st.reqs) if (ids.has(r.id)) r.teacher = toTeacher;
+    // remove cells that now clash / blocked
+    const issues = validate(st).filter(i => (i.type === 'clash' || i.type === 'blocked') && i.teacher === toTeacher);
+    const killed = new Set();
+    for (const i of issues) {
+      for (const k of Object.keys(st.grid)) {
+        const [d, p, c] = k.split('|'); if (d !== i.day || p !== i.pid) continue;
+        const cell = st.grid[k]; const r = st.reqs.find(x => x.id === cell.req);
+        if (r && r.teacher === toTeacher && ids.has(r.id) && !cell.lock && !killed.has(k)) { killed.add(k); }
+      }
+    }
+    for (const k of killed) { delete st.grid[k]; removed.push(k); }
+    return { cleared: removed.length };
+  }
+
+  // ---------- arrangement (substitution) ----------
+  const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  function dayForDate(st, dateStr) {
+    if (st.days.length === 1) { const wd = new Date(dateStr + 'T00:00:00').getDay(); return wd === 0 ? null : st.days[0]; }
+    const wd = WD[new Date(dateStr + 'T00:00:00').getDay()]; return st.days.find(d => d.slice(0, 3).toLowerCase() === wd.toLowerCase()) || null;
+  }
+  function subCounts(st, dateStr) {
+    const month = dateStr.slice(0, 7), m = {}, today = {};
+    for (const e of st.subLog) if (e.sub && e.type === 'sub') { if (e.date.slice(0, 7) === month) m[e.sub] = (m[e.sub] || 0) + 1; if (e.date === dateStr) today[e.sub] = (today[e.sub] || 0) + 1; }
+    return { month: m, today };
+  }
+  // absent: [{teacher, periods: null | [pid]}]  picks: {itemId: teacherId|'none'}  (manual/auto choices so far)
+  function arrangementItems(st, day, absent) {
+    const R = reqMap(st); const items = []; const abs = new Map(absent.map(a => [a.teacher, a]));
+    for (const l of lessonsOf(st)) {
+      if (l.day !== day) continue; const r = R.get(l.req); if (!r || !abs.has(r.teacher)) continue;
+      const a = abs.get(r.teacher); if (a.periods && !a.periods.includes(l.pid)) continue;
+      items.push({ id: l.pid + '|' + l.req, day, pid: l.pid, req: r.id, classes: l.classes.slice().sort(), subject: r.subject, absent: r.teacher });
+    }
+    const pOrd = new Map(st.periods.map((p, i) => [p.id, i])); items.sort((a, b) => pOrd.get(a.pid) - pOrd.get(b.pid) || a.classes[0].localeCompare(b.classes[0]));
+    return items;
+  }
+  function candidatesFor(st, item, ctx) {
+    // ctx: {absentSet, busy: Map(slot->Set teachers), assigned: Map(pid->Set teachers), counts, teachesClass: Map(teacher->Map(class->n)), tSubjects: Map(teacher->Set), tWings, tGrades, dayLoad}
+    const cls = st.classes.filter(c => item.classes.includes(c.id)); const grades = new Set(cls.map(c => c.grade)); const wings = new Set(cls.map(c => c.wing));
+    const out = [];
+    for (const t of st.teachers) {
+      if (ctx.absentSet.has(t.id) || t.noSub) continue;
+      if (ctx.busy.get(item.day + '|' + item.pid)?.has(t.id)) continue;
+      if (t.blocked && t.blocked[item.day + '|' + item.pid]) continue;
+      if (ctx.assigned.get(item.pid)?.has(t.id)) continue;
+      const today = ctx.counts.today[t.id] || 0; const lim = (st.settings && st.settings.maxSubsPerDay) || 99; if (today >= lim) continue;
+      const tc = ctx.teachesClass.get(t.id) || new Map(); let nClass = 0; for (const c of item.classes) nClass += tc.get(c) || 0;
+      const sameSub = ctx.tSubjects.get(t.id)?.has(item.subject);
+      const sameGrade = [...(ctx.tGrades.get(t.id) || [])].some(g => grades.has(g));
+      const sameWing = [...(ctx.tWings.get(t.id) || [])].some(w => wings.has(w)) || (t.wings || []).some(w => wings.has(w));
+      let tier, reasons = [];
+      if (nClass > 0) { tier = 0; reasons.push(`Is class ko padhate hain (${nClass} period)`); }
+      else if (sameGrade) { tier = 1; reasons.push('Isi class-level ke dusre section ko padhate hain'); }
+      else if (sameSub && sameWing) { tier = 2; reasons.push('Same subject padhate hain'); }
+      else if (sameWing) { tier = 3; reasons.push('Isi wing ke teacher'); }
+      else { tier = 4; reasons.push('Dusri wing ke teacher'); }
+      let score = tier * 100;
+      if (sameSub && tier === 0) { score -= 20; reasons.push('Same subject'); }
+      if (cls.some(c => c.classTeacher === t.id)) { score -= 12; reasons.push('Class teacher'); }
+      const m = ctx.counts.month[t.id] || 0; score += m * 5 + today * 15 + (ctx.dayLoad.get(t.id) || 0) * 0.6 - Math.min(nClass, 6) * 1.5;
+      if (m) reasons.push(`Is mahine ${m} arrangement`); if (today) reasons.push(`Aaj ${today} arrangement`);
+      out.push({ teacher: t.id, tier, score, reasons, type: 'sub' });
+    }
+    out.sort((a, b) => a.score - b.score);
+    return out;
+  }
+  function arrangementContext(st, day, absentIds, dateStr, plan) {
+    const R = reqMap(st); const busy = new Map(); const dayLoad = new Map();
+    const teachesClass = new Map(), tSubjects = new Map(), tWings = new Map(), tGrades = new Map();
+    const cMap = new Map(st.classes.map(c => [c.id, c]));
+    for (const r of st.reqs) {
+      if (!teachesClass.has(r.teacher)) { teachesClass.set(r.teacher, new Map()); tSubjects.set(r.teacher, new Set()); tWings.set(r.teacher, new Set()); tGrades.set(r.teacher, new Set()); }
+      tSubjects.get(r.teacher).add(r.subject);
+      for (const c of r.classes) { teachesClass.get(r.teacher).set(c, (teachesClass.get(r.teacher).get(c) || 0) + r.n); const cl = cMap.get(c); if (cl) { tWings.get(r.teacher).add(cl.wing); tGrades.get(r.teacher).add(cl.grade); } }
+    }
+    for (const l of lessonsOf(st)) { if (l.day !== day) continue; const r = R.get(l.req); if (!r) continue; const k = l.day + '|' + l.pid; if (!busy.has(k)) busy.set(k, new Set()); busy.get(k).add(r.teacher); dayLoad.set(r.teacher, (dayLoad.get(r.teacher) || 0) + 1); }
+    const counts = subCounts(st, dateStr);
+    // plan counts into today
+    const assigned = new Map();
+    for (const [pid, tid] of plan) { if (!tid) continue; if (!assigned.has(pid.split('|')[0])) assigned.set(pid.split('|')[0], new Set()); }
+    return { absentSet: new Set(absentIds), busy, assigned, counts: { month: Object.assign({}, counts.month), today: Object.assign({}, counts.today) }, teachesClass, tSubjects, tWings, tGrades, dayLoad };
+  }
+  // merge option: join a same-grade section whose teacher is already teaching at that slot
+  function mergeOptions(st, item, ctx) {
+    const R = reqMap(st); const cMap = new Map(st.classes.map(c => [c.id, c])); const grades = new Set(item.classes.map(c => cMap.get(c)?.grade));
+    const res = [];
+    for (const l of lessonsOf(st)) {
+      if (l.day !== item.day || l.pid !== item.pid) continue; const r = R.get(l.req); if (!r || ctx.absentSet.has(r.teacher)) continue;
+      if (l.classes.some(c => item.classes.includes(c))) continue;
+      if (!l.classes.some(c => grades.has(cMap.get(c)?.grade))) continue;
+      res.push({ teacher: r.teacher, type: 'merge', into: l.classes.join('+'), subject: r.subject, sameSub: r.subject === item.subject, tier: 5, score: 500 - (r.subject === item.subject ? 50 : 0), reasons: [`${l.classes.join('+')} ke saath mila dein (${r.subject})`] });
+    }
+    res.sort((a, b) => a.score - b.score); return res;
+  }
+  // Full plan: returns {items:[{...item, options:[...], pick:{teacher,type,into}|null}]}
+  function planArrangement(st, dateStr, absent, manual = {}, dayOverride) {
+    const day = dayOverride || dayForDate(st, dateStr); if (!day) return { day: null, items: [] };
+    const items = arrangementItems(st, day, absent); const absentIds = absent.map(a => a.teacher);
+    const ctx = arrangementContext(st, day, absentIds, dateStr, new Map());
+    // base counts exclude today's saved entries for these absent teachers' slots (we are re-planning them)
+    const picks = {}; const assign = (it, pk) => { picks[it.id] = pk; if (pk && pk.type === 'sub') { if (!ctx.assigned.has(it.pid)) ctx.assigned.set(it.pid, new Set()); ctx.assigned.get(it.pid).add(pk.teacher); ctx.counts.today[pk.teacher] = (ctx.counts.today[pk.teacher] || 0) + 1; ctx.counts.month[pk.teacher] = (ctx.counts.month[pk.teacher] || 0) + 1; } };
+    // manual picks first
+    for (const it of items) { const m = manual[it.id]; if (m === 'none') picks[it.id] = null; else if (m && m.type === 'sub') assign(it, { teacher: m.teacher, type: 'sub' }); else if (m && m.type === 'merge') picks[it.id] = m; }
+    // auto for the rest: most constrained first
+    const todo = items.filter(it => !(it.id in picks)).map(it => ({ it, n: candidatesFor(st, it, ctx).length })).sort((a, b) => a.n - b.n);
+    for (const { it } of todo) { const c = candidatesFor(st, it, ctx); if (c.length) assign(it, c[0]); else { const mo = mergeOptions(st, it, ctx); picks[it.id] = mo.length ? mo[0] : null; } }
+    // final options per item (fresh context, excluding own pick influence) for UI dropdowns
+    const out = items.map(it => {
+      const c2 = JSON.parse(JSON.stringify({ a: 0 })); // placeholder to keep structure simple
+      const ctx2 = arrangementContext(st, day, absentIds, dateStr, new Map());
+      for (const other of items) { const pk = picks[other.id]; if (other.id !== it.id && pk && pk.type === 'sub') { if (!ctx2.assigned.has(other.pid)) ctx2.assigned.set(other.pid, new Set()); ctx2.assigned.get(other.pid).add(pk.teacher); ctx2.counts.today[pk.teacher] = (ctx2.counts.today[pk.teacher] || 0) + 1; } }
+      const options = candidatesFor(st, it, ctx2); const merges = mergeOptions(st, it, ctx2);
+      return Object.assign({}, it, { options, merges, pick: picks[it.id] || null });
+    });
+    return { day, items: out };
+  }
+  function freeTeachers(st, day, pid) {
+    const R = reqMap(st); const busy = new Set();
+    for (const l of lessonsOf(st)) if (l.day === day && l.pid === pid) { const r = R.get(l.req); if (r) busy.add(r.teacher); }
+    return st.teachers.filter(t => !busy.has(t.id) && !(t.blocked && t.blocked[slotKey(day, pid)]));
+  }
+  return { isMir, cellKey, slotKey, teachingPeriods, lessonsOf, reqMap, placedCount, validate, generate, reassign, dayForDate, planArrangement, freeTeachers, subCounts };
+})();
+if (typeof module !== 'undefined') module.exports = TT;
+
+const SEED={"version": 1, "school": "R.S. Global Academy", "days": ["Daily"], "periods": [{"id": "0", "label": "0", "time": "07:30", "brk": false}, {"id": "1", "label": "1", "time": "", "brk": false}, {"id": "2", "label": "2", "time": "", "brk": false}, {"id": "3", "label": "3", "time": "", "brk": false}, {"id": "4", "label": "4", "time": "", "brk": false}, {"id": "5", "label": "5", "time": "", "brk": false}, {"id": "6", "label": "Lunch", "time": "", "brk": true}, {"id": "7", "label": "7", "time": "", "brk": false}, {"id": "8", "label": "8", "time": "", "brk": false}, {"id": "9", "label": "9", "time": "", "brk": false}, {"id": "10", "label": "10", "time": "", "brk": false}, {"id": "11", "label": "11", "time": "", "brk": false}], "wings": [{"id": "primary", "name": "Primary (I-V)"}, {"id": "junior", "name": "Junior (VI-VIII)"}, {"id": "senior", "name": "Sr. Secondary (IX-XII)"}], "classes": [{"id": "i-a1", "name": "I A1", "wing": "primary", "grade": 1, "sec": 1, "classTeacher": "divya-dixit"}, {"id": "i-a2", "name": "I A2", "wing": "primary", "grade": 1, "sec": 2, "classTeacher": "deeksha"}, {"id": "i-a3", "name": "I A3", "wing": "primary", "grade": 1, "sec": 3, "classTeacher": "afreen"}, {"id": "i-a4", "name": "I A4", "wing": "primary", "grade": 1, "sec": 4, "classTeacher": "rohini"}, {"id": "i-a5", "name": "I A5", "wing": "primary", "grade": 1, "sec": 5, "classTeacher": "muskan"}, {"id": "i-a6", "name": "I A6", "wing": "primary", "grade": 1, "sec": 6, "classTeacher": "shivangi"}, {"id": "i-a7", "name": "I A7", "wing": "primary", "grade": 1, "sec": 7, "classTeacher": "nisha-new"}, {"id": "i-a8-extra", "name": "I A8 (Extra)", "wing": "primary", "grade": 1, "sec": 8, "classTeacher": "tuba"}, {"id": "ii-a1", "name": "II A1", "wing": "primary", "grade": 2, "sec": 1, "classTeacher": "sangeeta"}, {"id": "ii-a2", "name": "II A2", "wing": "primary", "grade": 2, "sec": 2, "classTeacher": "laxmi-old"}, {"id": "ii-a3", "name": "II A3", "wing": "primary", "grade": 2, "sec": 3, "classTeacher": "kaushiki"}, {"id": "ii-a4", "name": "II A4", "wing": "primary", "grade": 2, "sec": 4, "classTeacher": "laxmi-new"}, {"id": "ii-a5", "name": "II A5", "wing": "primary", "grade": 2, "sec": 5, "classTeacher": "poonam"}, {"id": "ii-a6", "name": "II A6", "wing": "primary", "grade": 2, "sec": 6, "classTeacher": "nisha-new"}, {"id": "iii-a1", "name": "III A1", "wing": "primary", "grade": 3, "sec": 1, "classTeacher": "anchal"}, {"id": "iii-a2", "name": "III A2", "wing": "primary", "grade": 3, "sec": 2, "classTeacher": "aradhya"}, {"id": "iii-a3", "name": "III A3", "wing": "primary", "grade": 3, "sec": 3, "classTeacher": "sonal"}, {"id": "iii-a4", "name": "III A4", "wing": "primary", "grade": 3, "sec": 4, "classTeacher": "ambika"}, {"id": "iii-a5", "name": "III A5", "wing": "primary", "grade": 3, "sec": 5, "classTeacher": "sahil"}, {"id": "iv-a1", "name": "IV A1", "wing": "primary", "grade": 4, "sec": 1, "classTeacher": "ajeet"}, {"id": "iv-a2", "name": "IV A2", "wing": "primary", "grade": 4, "sec": 2, "classTeacher": "ruchi"}, {"id": "iv-a3", "name": "IV A3", "wing": "primary", "grade": 4, "sec": 3, "classTeacher": "deepa-dubey"}, {"id": "iv-a4", "name": "IV A4", "wing": "primary", "grade": 4, "sec": 4, "classTeacher": "pradeep"}, {"id": "iv-a5", "name": "IV A5", "wing": "primary", "grade": 4, "sec": 5, "classTeacher": "bhoomi"}, {"id": "v-a1", "name": "V A1", "wing": "primary", "grade": 5, "sec": 1, "classTeacher": "arvind"}, {"id": "v-a2", "name": "V A2", "wing": "primary", "grade": 5, "sec": 2, "classTeacher": "rudra"}, {"id": "v-a3", "name": "V A3", "wing": "primary", "grade": 5, "sec": 3, "classTeacher": "sanjay-khan"}, {"id": "v-a4", "name": "V A4", "wing": "primary", "grade": 5, "sec": 4, "classTeacher": "manmohan"}, {"id": "v-a5", "name": "V A5", "wing": "primary", "grade": 5, "sec": 5, "classTeacher": "anmol"}], "teachers": [{"id": "abhay", "name": "Abhay", "wings": ["primary"], "maxDay": null, "blocked": {}, "noSub": false}, {"id": "afreen", "name": "Afreen", "wings": ["primary"], "maxDay": null, "blocked": {}, "noSub": false}, {"id": "ajeet", "name": "Ajeet", "wings": ["primary"], "maxDay": null, "blocked": {}, "noSub": false}, {"id": "akanksha", "name": "Akanksha", "wings": ["primary"], "maxDay": null, "blocked": {}, "noSub": false}, {"id": "ambika", "name": "Ambika", "wings": ["primary"], "maxDay": null, "blocked": {}, "noSub": false}, {"id": "anchal", "name": "Anchal", "wings": ["primary"], "maxDay": null, "blocked": {}, "noSub": false}, {"id": "anmol", "name": "Anmol", "wings": ["primary"], "maxDay": null, "blocked": {}, "noSub": false}, {"id": "anshuman", "name": "Anshuman", "wings": ["primary"], "maxDay": null, "blocked": {}, "noSub": false}, {"id": "aradhya", "name": "Aradhya", "wings": ["primary"], "maxDay": null, "blocked": {}, "noSub": false}, {"id": "arvind", "name": "Arvind", "wings": ["primary"], "maxDay": null, "blocked": {}, "noSub": false}, {"id": "bhoomi", "name": "Bhoomi", "wings": ["primary"], "maxDay": null, "blocked": {}, "noSub": false}, {"id": "deeksha", "name": "Deeksha", "wings": ["primary"], "maxDay": null, "blocked": {}, "noSub": false}, {"id": "deepa-dubey", "name": "Deepa Dubey", "wings": ["primary"], "maxDay": null, "blocked": {}, "noSub": false}, {"id": "divya-dixit", "name": "Divya Dixit", "wings": ["primary"], "maxDay": null, "blocked": {}, "noSub": false}, {"id": "gagan", "name": "Gagan", "wings": ["primary"], "maxDay": null, "blocked": {}, "noSub": false}, {"id": "kanchan", "name": "Kanchan", "wings": ["primary"], "maxDay": null, "blocked": {}, "noSub": false}, {"id": "kaushiki", "name": "Kaushiki", "wings": ["primary"], "maxDay": null, "blocked": {}, "noSub": false}, {"id": "laxmi-new", "name": "Laxmi (New)", "wings": ["primary"], "maxDay": null, "blocked": {}, "noSub": false}, {"id": "laxmi-old", "name": "Laxmi (Old)", "wings": ["primary"], "maxDay": null, "blocked": {}, "noSub": false}, {"id": "mahak", "name": "Mahak", "wings": ["primary"], "maxDay": null, "blocked": {}, "noSub": false}, {"id": "manmohan", "name": "Manmohan", "wings": ["primary"], "maxDay": null, "blocked": {}, "noSub": false}, {"id": "mratunjay", "name": "Mratunjay", "wings": ["primary"], "maxDay": null, "blocked": {}, "noSub": false}, {"id": "muskan", "name": "Muskan", "wings": ["primary"], "maxDay": null, "blocked": {}, "noSub": false}, {"id": "nandini", "name": "Nandini", "wings": ["primary"], "maxDay": null, "blocked": {}, "noSub": false}, {"id": "nisha-new", "name": "Nisha (New)", "wings": ["primary"], "maxDay": null, "blocked": {}, "noSub": false}, {"id": "nisha-old", "name": "Nisha (Old)", "wings": ["primary"], "maxDay": null, "blocked": {}, "noSub": false}, {"id": "poonam", "name": "Poonam", "wings": ["primary"], "maxDay": null, "blocked": {}, "noSub": false}, {"id": "pradeep", "name": "Pradeep", "wings": ["primary"], "maxDay": null, "blocked": {}, "noSub": false}, {"id": "pramod", "name": "Pramod", "wings": ["primary"], "maxDay": null, "blocked": {}, "noSub": false}, {"id": "rohini", "name": "Rohini", "wings": ["primary"], "maxDay": null, "blocked": {}, "noSub": false}, {"id": "ruchi", "name": "Ruchi", "wings": ["primary"], "maxDay": null, "blocked": {}, "noSub": false}, {"id": "rudra", "name": "Rudra", "wings": ["primary"], "maxDay": null, "blocked": {}, "noSub": false}, {"id": "sahil", "name": "Sahil", "wings": ["primary"], "maxDay": null, "blocked": {}, "noSub": false}, {"id": "sangeeta", "name": "Sangeeta", "wings": ["primary"], "maxDay": null, "blocked": {}, "noSub": false}, {"id": "sanjay-khan", "name": "Sanjay Khan", "wings": ["primary"], "maxDay": null, "blocked": {}, "noSub": false}, {"id": "shivam-g", "name": "Shivam G", "wings": ["primary"], "maxDay": null, "blocked": {}, "noSub": false}, {"id": "shivangi", "name": "Shivangi", "wings": ["primary"], "maxDay": null, "blocked": {}, "noSub": false}, {"id": "sonal", "name": "Sonal", "wings": ["primary"], "maxDay": null, "blocked": {}, "noSub": false}, {"id": "sundram", "name": "Sundram", "wings": ["primary"], "maxDay": null, "blocked": {}, "noSub": false}, {"id": "tuba", "name": "Tuba", "wings": ["primary"], "maxDay": null, "blocked": {}, "noSub": false}], "subjects": ["Dictation/Reading", "English I, II", "English Reading", "English Syllabus", "Hindi", "Hindi Dictation", "Hindi Dictation/Reading", "Hindi I, II", "Hindi Reading", "Hindi Syllabus", "Hindi+English Reading", "Maths Basic", "Maths Reading", "Maths Syllabus", "Moral Science", "Sci/Comp/GK"], "reqs": [{"id": "r1", "classes": ["i-a8-extra"], "subject": "English Reading", "teacher": "tuba", "n": 3}, {"id": "r2", "classes": ["i-a7"], "subject": "Sci/Comp/GK", "teacher": "nisha-new", "n": 1}, {"id": "r3", "classes": ["i-a6"], "subject": "Hindi Dictation", "teacher": "rohini", "n": 1}, {"id": "r4", "classes": ["i-a5"], "subject": "Sci/Comp/GK", "teacher": "nisha-old", "n": 1}, {"id": "r5", "classes": ["i-a4"], "subject": "Maths Basic", "teacher": "afreen", "n": 2}, {"id": "r6", "classes": ["i-a3"], "subject": "Sci/Comp/GK", "teacher": "muskan", "n": 1}, {"id": "r7", "classes": ["i-a2"], "subject": "Maths Basic", "teacher": "mahak", "n": 2}, {"id": "r8", "classes": ["i-a1"], "subject": "Moral Science", "teacher": "divya-dixit", "n": 2}, {"id": "r9", "classes": ["ii-a6"], "subject": "Hindi Dictation/Reading", "teacher": "deepa-dubey", "n": 1}, {"id": "r10", "classes": ["ii-a2", "ii-a5"], "subject": "Dictation/Reading", "teacher": "laxmi-new", "n": 1}, {"id": "r11", "classes": ["ii-a4"], "subject": "Sci/Comp/GK", "teacher": "ambika", "n": 1}, {"id": "r12", "classes": ["ii-a3"], "subject": "Hindi", "teacher": "laxmi-old", "n": 1}, {"id": "r13", "classes": ["ii-a1", "iii-a5"], "subject": "Dictation/Reading", "teacher": "sangeeta", "n": 1}, {"id": "r14", "classes": ["iii-a4"], "subject": "Dictation/Reading", "teacher": "poonam", "n": 1}, {"id": "r15", "classes": ["iii-a3"], "subject": "Dictation/Reading", "teacher": "sahil", "n": 1}, {"id": "r16", "classes": ["iii-a2"], "subject": "Moral Science", "teacher": "aradhya", "n": 2}, {"id": "r17", "classes": ["iii-a1"], "subject": "Moral Science", "teacher": "anchal", "n": 2}, {"id": "r18", "classes": ["iv-a5"], "subject": "Maths Syllabus", "teacher": "pramod", "n": 1}, {"id": "r19", "classes": ["iv-a4"], "subject": "Sci/Comp/GK", "teacher": "anmol", "n": 1}, {"id": "r20", "classes": ["iv-a3"], "subject": "English Syllabus", "teacher": "bhoomi", "n": 1}, {"id": "r21", "classes": ["iv-a2"], "subject": "Hindi Dictation", "teacher": "ruchi", "n": 1}, {"id": "r22", "classes": ["iv-a1"], "subject": "Sci/Comp/GK", "teacher": "ajeet", "n": 1}, {"id": "r23", "classes": ["v-a5"], "subject": "Hindi Syllabus", "teacher": "rudra", "n": 1}, {"id": "r24", "classes": ["v-a4"], "subject": "Maths Syllabus", "teacher": "gagan", "n": 1}, {"id": "r25", "classes": ["v-a3"], "subject": "Sci/Comp/GK", "teacher": "sanjay-khan", "n": 1}, {"id": "r26", "classes": ["v-a2"], "subject": "Moral Science", "teacher": "arvind", "n": 2}, {"id": "r27", "classes": ["v-a1"], "subject": "English Syllabus", "teacher": "manmohan", "n": 1}, {"id": "r28", "classes": ["i-a7"], "subject": "English Syllabus", "teacher": "nisha-new", "n": 1}, {"id": "r29", "classes": ["i-a6"], "subject": "English Syllabus", "teacher": "rohini", "n": 1}, {"id": "r30", "classes": ["i-a5"], "subject": "Hindi Syllabus", "teacher": "muskan", "n": 1}, {"id": "r31", "classes": ["i-a3"], "subject": "Dictation/Reading", "teacher": "kaushiki", "n": 1}, {"id": "r32", "classes": ["ii-a6"], "subject": "Hindi Syllabus", "teacher": "nisha-old", "n": 1}, {"id": "r33", "classes": ["ii-a5"], "subject": "Sci/Comp/GK", "teacher": "poonam", "n": 1}, {"id": "r34", "classes": ["ii-a3", "ii-a4"], "subject": "Hindi Dictation/Reading", "teacher": "laxmi-new", "n": 1}, {"id": "r35", "classes": ["ii-a2"], "subject": "Hindi I, II", "teacher": "laxmi-old", "n": 1}, {"id": "r36", "classes": ["ii-a1"], "subject": "Sci/Comp/GK", "teacher": "ambika", "n": 1}, {"id": "r37", "classes": ["iii-a5"], "subject": "Sci/Comp/GK", "teacher": "sangeeta", "n": 1}, {"id": "r38", "classes": ["iii-a3", "iii-a4"], "subject": "English Syllabus", "teacher": "sonal", "n": 1}, {"id": "r39", "classes": ["iv-a5"], "subject": "Sci/Comp/GK", "teacher": "shivam-g", "n": 1}, {"id": "r40", "classes": ["iv-a4"], "subject": "Hindi Syllabus", "teacher": "pradeep", "n": 1}, {"id": "r41", "classes": ["iv-a3"], "subject": "Hindi I, II", "teacher": "sahil", "n": 1}, {"id": "r42", "classes": ["iv-a2"], "subject": "Maths Syllabus", "teacher": "gagan", "n": 1}, {"id": "r43", "classes": ["iv-a1"], "subject": "Hindi Dictation", "teacher": "ruchi", "n": 1}, {"id": "r44", "classes": ["v-a5"], "subject": "English Syllabus", "teacher": "manmohan", "n": 1}, {"id": "r45", "classes": ["v-a4"], "subject": "Hindi Dictation", "teacher": "ajeet", "n": 1}, {"id": "r46", "classes": ["v-a3"], "subject": "Hindi I, II", "teacher": "sanjay-khan", "n": 1}, {"id": "r47", "classes": ["v-a1"], "subject": "Hindi Syllabus", "teacher": "rudra", "n": 1}, {"id": "r48", "classes": ["i-a8-extra"], "subject": "Maths Reading", "teacher": "tuba", "n": 1}, {"id": "r49", "classes": ["i-a7"], "subject": "Hindi Dictation/Reading", "teacher": "nisha-new", "n": 1}, {"id": "r50", "classes": ["i-a6"], "subject": "Moral Science", "teacher": "divya-dixit", "n": 2}, {"id": "r51", "classes": ["i-a5"], "subject": "Moral Science", "teacher": "deeksha", "n": 2}, {"id": "r52", "classes": ["i-a4"], "subject": "Hindi Syllabus", "teacher": "muskan", "n": 1}, {"id": "r53", "classes": ["i-a3"], "subject": "Maths Syllabus", "teacher": "nandini", "n": 1}, {"id": "r54", "classes": ["i-a2"], "subject": "Hindi Syllabus", "teacher": "poonam", "n": 1}, {"id": "r55", "classes": ["i-a1"], "subject": "Maths Basic", "teacher": "mahak", "n": 2}, {"id": "r56", "classes": ["ii-a6"], "subject": "English Syllabus", "teacher": "kaushiki", "n": 1}, {"id": "r57", "classes": ["ii-a5"], "subject": "Moral Science", "teacher": "anchal", "n": 2}, {"id": "r58", "classes": ["ii-a4"], "subject": "English Syllabus", "teacher": "laxmi-old", "n": 1}, {"id": "r59", "classes": ["ii-a3"], "subject": "Maths Syllabus", "teacher": "laxmi-new", "n": 1}, {"id": "r60", "classes": ["ii-a2"], "subject": "English I, II", "teacher": "ambika", "n": 1}, {"id": "r61", "classes": ["ii-a1"], "subject": "Hindi Syllabus", "teacher": "sangeeta", "n": 1}, {"id": "r62", "classes": ["iii-a5"], "subject": "Maths Basic", "teacher": "afreen", "n": 2}, {"id": "r63", "classes": ["iii-a4"], "subject": "Moral Science", "teacher": "aradhya", "n": 2}, {"id": "r64", "classes": ["iii-a3"], "subject": "Sci/Comp/GK", "teacher": "sonal", "n": 1}, {"id": "r65", "classes": ["iii-a1", "iii-a2"], "subject": "Maths Basic", "teacher": "sanjay-khan", "n": 2}, {"id": "r66", "classes": ["iv-a5"], "subject": "Hindi I, II", "teacher": "rudra", "n": 1}, {"id": "r67", "classes": ["iv-a3", "iv-a4"], "subject": "Maths Basic", "teacher": "pradeep", "n": 2}, {"id": "r68", "classes": ["iv-a1", "iv-a2"], "subject": "Maths Basic", "teacher": "anmol", "n": 2}, {"id": "r69", "classes": ["v-a5"], "subject": "Dictation/Reading", "teacher": "deepa-dubey", "n": 1}, {"id": "r70", "classes": ["v-a4"], "subject": "Moral Science", "teacher": "bhoomi", "n": 2}, {"id": "r71", "classes": ["v-a3"], "subject": "Moral Science", "teacher": "arvind", "n": 2}, {"id": "r72", "classes": ["v-a1", "v-a2"], "subject": "Maths Basic", "teacher": "pramod", "n": 2}, {"id": "r73", "classes": ["i-a7"], "subject": "Hindi Syllabus", "teacher": "nisha-new", "n": 1}, {"id": "r74", "classes": ["i-a4"], "subject": "Sci/Comp/GK", "teacher": "muskan", "n": 1}, {"id": "r75", "classes": ["i-a3"], "subject": "English Syllabus", "teacher": "nandini", "n": 1}, {"id": "r76", "classes": ["i-a2"], "subject": "Sci/Comp/GK", "teacher": "nisha-old", "n": 1}, {"id": "r77", "classes": ["ii-a6"], "subject": "Maths Syllabus", "teacher": "kaushiki", "n": 1}, {"id": "r78", "classes": ["ii-a4"], "subject": "Maths Syllabus", "teacher": "deepa-dubey", "n": 1}, {"id": "r79", "classes": ["ii-a3"], "subject": "English Syllabus", "teacher": "laxmi-new", "n": 1}, {"id": "r80", "classes": ["ii-a2"], "subject": "Sci/Comp/GK", "teacher": "ambika", "n": 1}, {"id": "r81", "classes": ["ii-a1"], "subject": "English Syllabus", "teacher": "laxmi-old", "n": 1}, {"id": "r82", "classes": ["iii-a3"], "subject": "Hindi Syllabus", "teacher": "sonal", "n": 1}, {"id": "r83", "classes": ["iv-a5"], "subject": "English Syllabus", "teacher": "mratunjay", "n": 1}, {"id": "r84", "classes": ["v-a5"], "subject": "Maths Basic", "teacher": "sundram", "n": 2}, {"id": "r85", "classes": ["i-a8-extra"], "subject": "Hindi+English Reading", "teacher": "tuba", "n": 1}, {"id": "r86", "classes": ["i-a6", "i-a7"], "subject": "Maths Basic", "teacher": "akanksha", "n": 2}, {"id": "r87", "classes": ["i-a5"], "subject": "Maths Basic", "teacher": "mahak", "n": 2}, {"id": "r88", "classes": ["i-a4"], "subject": "Moral Science", "teacher": "divya-dixit", "n": 2}, {"id": "r89", "classes": ["i-a3"], "subject": "Maths Basic", "teacher": "afreen", "n": 2}, {"id": "r90", "classes": ["i-a2"], "subject": "Moral Science", "teacher": "deeksha", "n": 2}, {"id": "r91", "classes": ["i-a1"], "subject": "Hindi Syllabus", "teacher": "poonam", "n": 1}, {"id": "r92", "classes": ["ii-a6"], "subject": "Moral Science", "teacher": "laxmi-new", "n": 2}, {"id": "r93", "classes": ["ii-a5"], "subject": "Maths Syllabus", "teacher": "nisha-old", "n": 1}, {"id": "r94", "classes": ["ii-a3", "ii-a4"], "subject": "Maths Basic", "teacher": "anshuman", "n": 2}, {"id": "r95", "classes": ["ii-a2"], "subject": "Moral Science", "teacher": "kaushiki", "n": 2}, {"id": "r96", "classes": ["ii-a1"], "subject": "Moral Science", "teacher": "aradhya", "n": 2}, {"id": "r97", "classes": ["iii-a5"], "subject": "Maths Syllabus", "teacher": "sangeeta", "n": 1}, {"id": "r98", "classes": ["iii-a4"], "subject": "Maths Syllabus", "teacher": "ambika", "n": 1}, {"id": "r99", "classes": ["iii-a3"], "subject": "Moral Science", "teacher": "anchal", "n": 2}, {"id": "r100", "classes": ["iii-a2"], "subject": "Hindi Syllabus", "teacher": "sahil", "n": 1}, {"id": "r101", "classes": ["iii-a1"], "subject": "English Syllabus", "teacher": "sonal", "n": 1}, {"id": "r102", "classes": ["iv-a5"], "subject": "Maths Basic", "teacher": "anmol", "n": 2}, {"id": "r103", "classes": ["iv-a4"], "subject": "Hindi Dictation", "teacher": "ajeet", "n": 1}, {"id": "r104", "classes": ["iv-a3"], "subject": "Moral Science", "teacher": "bhoomi", "n": 2}, {"id": "r105", "classes": ["iv-a2"], "subject": "Moral Science", "teacher": "ruchi", "n": 2}, {"id": "r106", "classes": ["iv-a1"], "subject": "Moral Science", "teacher": "deepa-dubey", "n": 2}, {"id": "r107", "classes": ["v-a3", "v-a4"], "subject": "Maths Basic", "teacher": "pradeep", "n": 2}, {"id": "r108", "classes": ["v-a2"], "subject": "English Syllabus", "teacher": "mratunjay", "n": 1}, {"id": "r109", "classes": ["v-a1"], "subject": "Moral Science", "teacher": "arvind", "n": 2}, {"id": "r110", "classes": ["i-a8-extra"], "subject": "Hindi Reading", "teacher": "tuba", "n": 1}, {"id": "r111", "classes": ["i-a1"], "subject": "English Syllabus", "teacher": "nandini", "n": 1}, {"id": "r112", "classes": ["ii-a5"], "subject": "English Syllabus", "teacher": "nisha-old", "n": 1}, {"id": "r113", "classes": ["iii-a5"], "subject": "Hindi Syllabus", "teacher": "sahil", "n": 1}, {"id": "r114", "classes": ["iii-a4"], "subject": "English Syllabus", "teacher": "sonal", "n": 1}, {"id": "r115", "classes": ["iii-a2"], "subject": "Maths Syllabus", "teacher": "laxmi-old", "n": 1}, {"id": "r116", "classes": ["iii-a1"], "subject": "Maths Syllabus", "teacher": "shivam-g", "n": 1}, {"id": "r117", "classes": ["iv-a4"], "subject": "Maths Syllabus", "teacher": "sanjay-khan", "n": 1}, {"id": "r118", "classes": ["v-a5"], "subject": "Sci/Comp/GK", "teacher": "abhay", "n": 1}, {"id": "r119", "classes": ["v-a2"], "subject": "Hindi Dictation", "teacher": "ajeet", "n": 1}, {"id": "r120", "classes": ["i-a8-extra"], "subject": "Maths Basic", "teacher": "akanksha", "n": 3}, {"id": "r121", "classes": ["i-a7"], "subject": "Moral Science", "teacher": "deeksha", "n": 2}, {"id": "r122", "classes": ["i-a6"], "subject": "Hindi Syllabus", "teacher": "shivangi", "n": 1}, {"id": "r123", "classes": ["i-a5"], "subject": "Maths Syllabus", "teacher": "nandini", "n": 1}, {"id": "r124", "classes": ["i-a4"], "subject": "Maths Syllabus", "teacher": "rohini", "n": 1}, {"id": "r125", "classes": ["i-a3"], "subject": "Moral Science", "teacher": "divya-dixit", "n": 2}, {"id": "r126", "classes": ["i-a2"], "subject": "English Syllabus", "teacher": "muskan", "n": 1}, {"id": "r127", "classes": ["i-a1"], "subject": "Hindi Dictation/Reading", "teacher": "nisha-new", "n": 1}, {"id": "r128", "classes": ["ii-a6"], "subject": "Sci/Comp/GK", "teacher": "ambika", "n": 1}, {"id": "r129", "classes": ["ii-a5"], "subject": "Hindi Syllabus", "teacher": "poonam", "n": 1}, {"id": "r130", "classes": ["ii-a4"], "subject": "Hindi Syllabus", "teacher": "sangeeta", "n": 1}, {"id": "r131", "classes": ["ii-a3"], "subject": "Moral Science", "teacher": "kaushiki", "n": 2}, {"id": "r132", "classes": ["ii-a2"], "subject": "Maths Syllabus", "teacher": "laxmi-old", "n": 1}, {"id": "r133", "classes": ["ii-a1"], "subject": "Maths Syllabus", "teacher": "nisha-old", "n": 1}, {"id": "r134", "classes": ["iii-a5"], "subject": "Moral Science", "teacher": "aradhya", "n": 2}, {"id": "r135", "classes": ["iii-a4"], "subject": "Hindi Syllabus", "teacher": "sahil", "n": 1}, {"id": "r136", "classes": ["iii-a3"], "subject": "Maths Syllabus", "teacher": "pradeep", "n": 1}, {"id": "r137", "classes": ["iii-a2"], "subject": "Sci/Comp/GK", "teacher": "sonal", "n": 1}, {"id": "r138", "classes": ["iii-a1"], "subject": "Dictation/Reading", "teacher": "laxmi-new", "n": 1}, {"id": "r139", "classes": ["iv-a5"], "subject": "Hindi Dictation", "teacher": "bhoomi", "n": 1}, {"id": "r140", "classes": ["iv-a4"], "subject": "Maths Syllabus", "teacher": "manmohan", "n": 1}, {"id": "r141", "classes": ["iv-a3"], "subject": "Hindi Dictation", "teacher": "deepa-dubey", "n": 1}, {"id": "r142", "classes": ["iv-a2"], "subject": "Sci/Comp/GK", "teacher": "abhay", "n": 1}, {"id": "r143", "classes": ["iv-a1"], "subject": "Maths Syllabus", "teacher": "ruchi", "n": 1}, {"id": "r144", "classes": ["v-a5"], "subject": "Moral Science", "teacher": "arvind", "n": 2}, {"id": "r145", "classes": ["v-a4"], "subject": "Hindi Syllabus", "teacher": "rudra", "n": 1}, {"id": "r146", "classes": ["v-a3"], "subject": "Hindi Dictation", "teacher": "ajeet", "n": 1}, {"id": "r147", "classes": ["v-a2"], "subject": "Sci/Comp/GK", "teacher": "sanjay-khan", "n": 1}, {"id": "r148", "classes": ["v-a1"], "subject": "Maths Syllabus", "teacher": "shivam-g", "n": 1}, {"id": "r149", "classes": ["i-a6"], "subject": "Sci/Comp/GK", "teacher": "muskan", "n": 1}, {"id": "r150", "classes": ["i-a5"], "subject": "Hindi Dictation", "teacher": "nisha-new", "n": 1}, {"id": "r151", "classes": ["i-a4"], "subject": "Hindi Dictation", "teacher": "rohini", "n": 1}, {"id": "r152", "classes": ["i-a2"], "subject": "Maths Syllabus", "teacher": "shivangi", "n": 1}, {"id": "r153", "classes": ["i-a1"], "subject": "Maths Syllabus", "teacher": "nandini", "n": 1}, {"id": "r154", "classes": ["ii-a5", "ii-a6"], "subject": "Maths Basic", "teacher": "mahak", "n": 2}, {"id": "r155", "classes": ["ii-a4"], "subject": "Moral Science", "teacher": "anchal", "n": 2}, {"id": "r156", "classes": ["ii-a1", "ii-a2"], "subject": "Maths Basic", "teacher": "afreen", "n": 2}, {"id": "r157", "classes": ["iii-a3", "iii-a4"], "subject": "Maths Basic", "teacher": "pradeep", "n": 2}, {"id": "r158", "classes": ["iii-a2"], "subject": "English Syllabus", "teacher": "sonal", "n": 1}, {"id": "r159", "classes": ["iii-a1"], "subject": "Sci/Comp/GK", "teacher": "sangeeta", "n": 1}, {"id": "r160", "classes": ["iv-a5"], "subject": "Moral Science", "teacher": "bhoomi", "n": 2}, {"id": "r161", "classes": ["iv-a4"], "subject": "Moral Science", "teacher": "ruchi", "n": 2}, {"id": "r162", "classes": ["iv-a3"], "subject": "Maths Syllabus", "teacher": "anshuman", "n": 1}, {"id": "r163", "classes": ["iv-a2"], "subject": "Hindi Syllabus", "teacher": "rudra", "n": 1}, {"id": "r164", "classes": ["iv-a1"], "subject": "English Syllabus", "teacher": "ajeet", "n": 1}, {"id": "r165", "classes": ["v-a4"], "subject": "Sci/Comp/GK", "teacher": "abhay", "n": 1}, {"id": "r166", "classes": ["v-a3"], "subject": "English Syllabus", "teacher": "manmohan", "n": 1}, {"id": "r167", "classes": ["v-a2"], "subject": "Maths Syllabus", "teacher": "gagan", "n": 1}, {"id": "r168", "classes": ["v-a1"], "subject": "Dictation/Reading", "teacher": "kanchan", "n": 1}, {"id": "r169", "classes": ["i-a7"], "subject": "Maths Syllabus", "teacher": "nisha-new", "n": 1}, {"id": "r170", "classes": ["i-a6"], "subject": "Maths Syllabus", "teacher": "shivangi", "n": 1}, {"id": "r171", "classes": ["i-a5"], "subject": "English Syllabus", "teacher": "nandini", "n": 1}, {"id": "r172", "classes": ["i-a4"], "subject": "English Syllabus", "teacher": "rohini", "n": 1}, {"id": "r173", "classes": ["i-a3"], "subject": "Hindi Syllabus", "teacher": "muskan", "n": 1}, {"id": "r174", "classes": ["i-a2"], "subject": "Hindi Dictation", "teacher": "deeksha", "n": 1}, {"id": "r175", "classes": ["i-a1"], "subject": "Sci/Comp/GK", "teacher": "poonam", "n": 1}, {"id": "r176", "classes": ["ii-a3"], "subject": "Sci/Comp/GK", "teacher": "ambika", "n": 1}, {"id": "r177", "classes": ["iii-a5"], "subject": "English Syllabus", "teacher": "sangeeta", "n": 1}, {"id": "r178", "classes": ["iii-a2"], "subject": "Dictation/Reading", "teacher": "laxmi-old", "n": 1}, {"id": "r179", "classes": ["iii-a1"], "subject": "Hindi Syllabus", "teacher": "sahil", "n": 1}, {"id": "r180", "classes": ["iv-a3"], "subject": "Sci/Comp/GK", "teacher": "anshuman", "n": 1}, {"id": "r181", "classes": ["iv-a2"], "subject": "English I, II", "teacher": "shivam-g", "n": 1}, {"id": "r182", "classes": ["iv-a1"], "subject": "Hindi Syllabus", "teacher": "ajeet", "n": 1}, {"id": "r183", "classes": ["v-a5"], "subject": "Maths Syllabus", "teacher": "anmol", "n": 1}, {"id": "r184", "classes": ["v-a4"], "subject": "English Syllabus", "teacher": "manmohan", "n": 1}, {"id": "r185", "classes": ["v-a3"], "subject": "Maths Syllabus", "teacher": "gagan", "n": 1}, {"id": "r186", "classes": ["v-a2"], "subject": "Hindi Syllabus", "teacher": "rudra", "n": 1}, {"id": "r187", "classes": ["v-a1"], "subject": "Sci/Comp/GK", "teacher": "sanjay-khan", "n": 1}], "grid": {"Daily|0|i-a8-extra": {"req": "r1"}, "Daily|0|i-a7": {"req": "r2"}, "Daily|0|i-a6": {"req": "r3"}, "Daily|0|i-a5": {"req": "r4"}, "Daily|0|i-a4": {"req": "r5"}, "Daily|0|i-a3": {"req": "r6"}, "Daily|0|i-a2": {"req": "r7"}, "Daily|0|i-a1": {"req": "r8"}, "Daily|0|ii-a6": {"req": "r9"}, "Daily|0|ii-a2": {"req": "r10"}, "Daily|0|ii-a5": {"req": "r10"}, "Daily|0|ii-a4": {"req": "r11"}, "Daily|0|ii-a3": {"req": "r12"}, "Daily|0|ii-a1": {"req": "r13"}, "Daily|0|iii-a5": {"req": "r13"}, "Daily|0|iii-a4": {"req": "r14"}, "Daily|0|iii-a3": {"req": "r15"}, "Daily|0|iii-a2": {"req": "r16"}, "Daily|0|iii-a1": {"req": "r17"}, "Daily|0|iv-a5": {"req": "r18"}, "Daily|0|iv-a4": {"req": "r19"}, "Daily|0|iv-a3": {"req": "r20"}, "Daily|0|iv-a2": {"req": "r21"}, "Daily|0|iv-a1": {"req": "r22"}, "Daily|0|v-a5": {"req": "r23"}, "Daily|0|v-a4": {"req": "r24"}, "Daily|0|v-a3": {"req": "r25"}, "Daily|0|v-a2": {"req": "r26"}, "Daily|0|v-a1": {"req": "r27"}, "Daily|1|i-a8-extra": {"req": "r1"}, "Daily|1|i-a7": {"req": "r28"}, "Daily|1|i-a6": {"req": "r29"}, "Daily|1|i-a5": {"req": "r30"}, "Daily|1|i-a4": {"req": "r5"}, "Daily|1|i-a3": {"req": "r31"}, "Daily|1|i-a2": {"req": "r7"}, "Daily|1|i-a1": {"req": "r8"}, "Daily|1|ii-a6": {"req": "r32"}, "Daily|1|ii-a5": {"req": "r33"}, "Daily|1|ii-a3": {"req": "r34"}, "Daily|1|ii-a4": {"req": "r34"}, "Daily|1|ii-a2": {"req": "r35"}, "Daily|1|ii-a1": {"req": "r36"}, "Daily|1|iii-a5": {"req": "r37"}, "Daily|1|iii-a3": {"req": "r38"}, "Daily|1|iii-a4": {"req": "r38"}, "Daily|1|iii-a2": {"req": "r16"}, "Daily|1|iii-a1": {"req": "r17"}, "Daily|1|iv-a5": {"req": "r39"}, "Daily|1|iv-a4": {"req": "r40"}, "Daily|1|iv-a3": {"req": "r41"}, "Daily|1|iv-a2": {"req": "r42"}, "Daily|1|iv-a1": {"req": "r43"}, "Daily|1|v-a5": {"req": "r44"}, "Daily|1|v-a4": {"req": "r45"}, "Daily|1|v-a3": {"req": "r46"}, "Daily|1|v-a2": {"req": "r26"}, "Daily|1|v-a1": {"req": "r47"}, "Daily|2|i-a8-extra": {"req": "r48"}, "Daily|2|i-a7": {"req": "r49"}, "Daily|2|i-a6": {"req": "r50"}, "Daily|2|i-a5": {"req": "r51"}, "Daily|2|i-a4": {"req": "r52"}, "Daily|2|i-a3": {"req": "r53"}, "Daily|2|i-a2": {"req": "r54"}, "Daily|2|i-a1": {"req": "r55"}, "Daily|2|ii-a6": {"req": "r56"}, "Daily|2|ii-a5": {"req": "r57"}, "Daily|2|ii-a4": {"req": "r58"}, "Daily|2|ii-a3": {"req": "r59"}, "Daily|2|ii-a2": {"req": "r60"}, "Daily|2|ii-a1": {"req": "r61"}, "Daily|2|iii-a5": {"req": "r62"}, "Daily|2|iii-a4": {"req": "r63"}, "Daily|2|iii-a3": {"req": "r64"}, "Daily|2|iii-a1": {"req": "r65"}, "Daily|2|iii-a2": {"req": "r65"}, "Daily|2|iv-a5": {"req": "r66"}, "Daily|2|iv-a3": {"req": "r67"}, "Daily|2|iv-a4": {"req": "r67"}, "Daily|2|iv-a1": {"req": "r68"}, "Daily|2|iv-a2": {"req": "r68"}, "Daily|2|v-a5": {"req": "r69"}, "Daily|2|v-a4": {"req": "r70"}, "Daily|2|v-a3": {"req": "r71"}, "Daily|2|v-a1": {"req": "r72"}, "Daily|2|v-a2": {"req": "r72"}, "Daily|3|i-a8-extra": {"req": "r1"}, "Daily|3|i-a7": {"req": "r73"}, "Daily|3|i-a6": {"req": "r50"}, "Daily|3|i-a5": {"req": "r51"}, "Daily|3|i-a4": {"req": "r74"}, "Daily|3|i-a3": {"req": "r75"}, "Daily|3|i-a2": {"req": "r76"}, "Daily|3|i-a1": {"req": "r55"}, "Daily|3|ii-a6": {"req": "r77"}, "Daily|3|ii-a5": {"req": "r57"}, "Daily|3|ii-a4": {"req": "r78"}, "Daily|3|ii-a3": {"req": "r79"}, "Daily|3|ii-a2": {"req": "r80"}, "Daily|3|ii-a1": {"req": "r81"}, "Daily|3|iii-a5": {"req": "r62"}, "Daily|3|iii-a4": {"req": "r63"}, "Daily|3|iii-a3": {"req": "r82"}, "Daily|3|iii-a1": {"req": "r65"}, "Daily|3|iii-a2": {"req": "r65"}, "Daily|3|iv-a5": {"req": "r83"}, "Daily|3|iv-a3": {"req": "r67"}, "Daily|3|iv-a4": {"req": "r67"}, "Daily|3|iv-a1": {"req": "r68"}, "Daily|3|iv-a2": {"req": "r68"}, "Daily|3|v-a5": {"req": "r84"}, "Daily|3|v-a4": {"req": "r70"}, "Daily|3|v-a3": {"req": "r71"}, "Daily|3|v-a1": {"req": "r72"}, "Daily|3|v-a2": {"req": "r72"}, "Daily|4|i-a8-extra": {"req": "r85"}, "Daily|4|i-a6": {"req": "r86"}, "Daily|4|i-a7": {"req": "r86"}, "Daily|4|i-a5": {"req": "r87"}, "Daily|4|i-a4": {"req": "r88"}, "Daily|4|i-a3": {"req": "r89"}, "Daily|4|i-a2": {"req": "r90"}, "Daily|4|i-a1": {"req": "r91"}, "Daily|4|ii-a6": {"req": "r92"}, "Daily|4|ii-a5": {"req": "r93"}, "Daily|4|ii-a3": {"req": "r94"}, "Daily|4|ii-a4": {"req": "r94"}, "Daily|4|ii-a2": {"req": "r95"}, "Daily|4|ii-a1": {"req": "r96"}, "Daily|4|iii-a5": {"req": "r97"}, "Daily|4|iii-a4": {"req": "r98"}, "Daily|4|iii-a3": {"req": "r99"}, "Daily|4|iii-a2": {"req": "r100"}, "Daily|4|iii-a1": {"req": "r101"}, "Daily|4|iv-a5": {"req": "r102"}, "Daily|4|iv-a4": {"req": "r103"}, "Daily|4|iv-a3": {"req": "r104"}, "Daily|4|iv-a2": {"req": "r105"}, "Daily|4|iv-a1": {"req": "r106"}, "Daily|4|v-a5": {"req": "r84"}, "Daily|4|v-a3": {"req": "r107"}, "Daily|4|v-a4": {"req": "r107"}, "Daily|4|v-a2": {"req": "r108"}, "Daily|4|v-a1": {"req": "r109"}, "Daily|5|i-a8-extra": {"req": "r110"}, "Daily|5|i-a6": {"req": "r86"}, "Daily|5|i-a7": {"req": "r86"}, "Daily|5|i-a5": {"req": "r87"}, "Daily|5|i-a4": {"req": "r88"}, "Daily|5|i-a3": {"req": "r89"}, "Daily|5|i-a2": {"req": "r90"}, "Daily|5|i-a1": {"req": "r111"}, "Daily|5|ii-a6": {"req": "r92"}, "Daily|5|ii-a5": {"req": "r112"}, "Daily|5|ii-a3": {"req": "r94"}, "Daily|5|ii-a4": {"req": "r94"}, "Daily|5|ii-a2": {"req": "r95"}, "Daily|5|ii-a1": {"req": "r96"}, "Daily|5|iii-a5": {"req": "r113"}, "Daily|5|iii-a4": {"req": "r114"}, "Daily|5|iii-a3": {"req": "r99"}, "Daily|5|iii-a2": {"req": "r115"}, "Daily|5|iii-a1": {"req": "r116"}, "Daily|5|iv-a5": {"req": "r102"}, "Daily|5|iv-a4": {"req": "r117"}, "Daily|5|iv-a3": {"req": "r104"}, "Daily|5|iv-a2": {"req": "r105"}, "Daily|5|iv-a1": {"req": "r106"}, "Daily|5|v-a5": {"req": "r118"}, "Daily|5|v-a3": {"req": "r107"}, "Daily|5|v-a4": {"req": "r107"}, "Daily|5|v-a2": {"req": "r119"}, "Daily|5|v-a1": {"req": "r109"}, "Daily|7|i-a8-extra": {"req": "r120"}, "Daily|7|i-a7": {"req": "r121"}, "Daily|7|i-a6": {"req": "r122"}, "Daily|7|i-a5": {"req": "r123"}, "Daily|7|i-a4": {"req": "r124"}, "Daily|7|i-a3": {"req": "r125"}, "Daily|7|i-a2": {"req": "r126"}, "Daily|7|i-a1": {"req": "r127"}, "Daily|7|ii-a6": {"req": "r128"}, "Daily|7|ii-a5": {"req": "r129"}, "Daily|7|ii-a4": {"req": "r130"}, "Daily|7|ii-a3": {"req": "r131"}, "Daily|7|ii-a2": {"req": "r132"}, "Daily|7|ii-a1": {"req": "r133"}, "Daily|7|iii-a5": {"req": "r134"}, "Daily|7|iii-a4": {"req": "r135"}, "Daily|7|iii-a3": {"req": "r136"}, "Daily|7|iii-a2": {"req": "r137"}, "Daily|7|iii-a1": {"req": "r138"}, "Daily|7|iv-a5": {"req": "r139"}, "Daily|7|iv-a4": {"req": "r140"}, "Daily|7|iv-a3": {"req": "r141"}, "Daily|7|iv-a2": {"req": "r142"}, "Daily|7|iv-a1": {"req": "r143"}, "Daily|7|v-a5": {"req": "r144"}, "Daily|7|v-a4": {"req": "r145"}, "Daily|7|v-a3": {"req": "r146"}, "Daily|7|v-a2": {"req": "r147"}, "Daily|7|v-a1": {"req": "r148"}, "Daily|8|i-a8-extra": {"req": "r120"}, "Daily|8|i-a7": {"req": "r121"}, "Daily|8|i-a6": {"req": "r149"}, "Daily|8|i-a5": {"req": "r150"}, "Daily|8|i-a4": {"req": "r151"}, "Daily|8|i-a3": {"req": "r125"}, "Daily|8|i-a2": {"req": "r152"}, "Daily|8|i-a1": {"req": "r153"}, "Daily|8|ii-a5": {"req": "r154"}, "Daily|8|ii-a6": {"req": "r154"}, "Daily|8|ii-a4": {"req": "r155"}, "Daily|8|ii-a3": {"req": "r131"}, "Daily|8|ii-a1": {"req": "r156"}, "Daily|8|ii-a2": {"req": "r156"}, "Daily|8|iii-a5": {"req": "r134"}, "Daily|8|iii-a3": {"req": "r157"}, "Daily|8|iii-a4": {"req": "r157"}, "Daily|8|iii-a2": {"req": "r158"}, "Daily|8|iii-a1": {"req": "r159"}, "Daily|8|iv-a5": {"req": "r160"}, "Daily|8|iv-a4": {"req": "r161"}, "Daily|8|iv-a3": {"req": "r162"}, "Daily|8|iv-a2": {"req": "r163"}, "Daily|8|iv-a1": {"req": "r164"}, "Daily|8|v-a5": {"req": "r144"}, "Daily|8|v-a4": {"req": "r165"}, "Daily|8|v-a3": {"req": "r166"}, "Daily|8|v-a2": {"req": "r167"}, "Daily|8|v-a1": {"req": "r168"}, "Daily|9|i-a8-extra": {"req": "r120"}, "Daily|9|i-a7": {"req": "r169"}, "Daily|9|i-a6": {"req": "r170"}, "Daily|9|i-a5": {"req": "r171"}, "Daily|9|i-a4": {"req": "r172"}, "Daily|9|i-a3": {"req": "r173"}, "Daily|9|i-a2": {"req": "r174"}, "Daily|9|i-a1": {"req": "r175"}, "Daily|9|ii-a5": {"req": "r154"}, "Daily|9|ii-a6": {"req": "r154"}, "Daily|9|ii-a4": {"req": "r155"}, "Daily|9|ii-a3": {"req": "r176"}, "Daily|9|ii-a1": {"req": "r156"}, "Daily|9|ii-a2": {"req": "r156"}, "Daily|9|iii-a5": {"req": "r177"}, "Daily|9|iii-a3": {"req": "r157"}, "Daily|9|iii-a4": {"req": "r157"}, "Daily|9|iii-a2": {"req": "r178"}, "Daily|9|iii-a1": {"req": "r179"}, "Daily|9|iv-a5": {"req": "r160"}, "Daily|9|iv-a4": {"req": "r161"}, "Daily|9|iv-a3": {"req": "r180"}, "Daily|9|iv-a2": {"req": "r181"}, "Daily|9|iv-a1": {"req": "r182"}, "Daily|9|v-a5": {"req": "r183"}, "Daily|9|v-a4": {"req": "r184"}, "Daily|9|v-a3": {"req": "r185"}, "Daily|9|v-a2": {"req": "r186"}, "Daily|9|v-a1": {"req": "r187"}, "Daily|10|i-a8-extra": {"req": "r1"}, "Daily|10|i-a7": {"req": "r2"}, "Daily|10|i-a6": {"req": "r3"}, "Daily|10|i-a5": {"req": "r4"}, "Daily|10|i-a4": {"req": "r5"}, "Daily|10|i-a3": {"req": "r6"}, "Daily|10|i-a2": {"req": "r7"}, "Daily|10|i-a1": {"req": "r8"}, "Daily|10|ii-a6": {"req": "r9"}, "Daily|10|ii-a2": {"req": "r10"}, "Daily|10|ii-a5": {"req": "r10"}, "Daily|10|ii-a4": {"req": "r11"}, "Daily|10|ii-a3": {"req": "r12"}, "Daily|10|ii-a1": {"req": "r13"}, "Daily|10|iii-a5": {"req": "r13"}, "Daily|10|iii-a4": {"req": "r14"}, "Daily|10|iii-a3": {"req": "r15"}, "Daily|10|iii-a2": {"req": "r16"}, "Daily|10|iii-a1": {"req": "r17"}, "Daily|10|iv-a5": {"req": "r18"}, "Daily|10|iv-a4": {"req": "r19"}, "Daily|10|iv-a3": {"req": "r20"}, "Daily|10|iv-a2": {"req": "r21"}, "Daily|10|iv-a1": {"req": "r22"}, "Daily|10|v-a5": {"req": "r23"}, "Daily|10|v-a4": {"req": "r24"}, "Daily|10|v-a3": {"req": "r25"}, "Daily|10|v-a2": {"req": "r26"}, "Daily|10|v-a1": {"req": "r27"}, "Daily|11|i-a8-extra": {"req": "r1"}, "Daily|11|i-a7": {"req": "r28"}, "Daily|11|i-a6": {"req": "r29"}, "Daily|11|i-a5": {"req": "r30"}, "Daily|11|i-a4": {"req": "r5"}, "Daily|11|i-a3": {"req": "r31"}, "Daily|11|i-a2": {"req": "r7"}, "Daily|11|i-a1": {"req": "r8"}, "Daily|11|ii-a6": {"req": "r32"}, "Daily|11|ii-a5": {"req": "r33"}, "Daily|11|ii-a3": {"req": "r34"}, "Daily|11|ii-a4": {"req": "r34"}, "Daily|11|ii-a2": {"req": "r35"}, "Daily|11|ii-a1": {"req": "r36"}, "Daily|11|iii-a5": {"req": "r37"}, "Daily|11|iii-a3": {"req": "r38"}, "Daily|11|iii-a4": {"req": "r38"}, "Daily|11|iii-a2": {"req": "r16"}, "Daily|11|iii-a1": {"req": "r17"}, "Daily|11|iv-a5": {"req": "r39"}, "Daily|11|iv-a4": {"req": "r40"}, "Daily|11|iv-a3": {"req": "r41"}, "Daily|11|iv-a2": {"req": "r42"}, "Daily|11|iv-a1": {"req": "r43"}, "Daily|11|v-a5": {"req": "r44"}, "Daily|11|v-a4": {"req": "r45"}, "Daily|11|v-a3": {"req": "r46"}, "Daily|11|v-a2": {"req": "r26"}, "Daily|11|v-a1": {"req": "r47"}}, "subLog": [], "settings": {"maxSubsPerDay": 4, "maxConsec": 0}, "nextReq": 188, "mirrors": {"10": "0", "11": "1"}};
+/* ===== APP CORE ===== */
+const KEY = 'rsga-timetable-v1';
+const IN_FRAME = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const clone = o => JSON.parse(JSON.stringify(o));
+const ck = TT.cellKey;
+let S = null;
+const U = { tab: 'tt', view: 'master', wing: 'all', day: null, single: '', hlT: null, gen: null, saveOk: true, modal: null, toast: '', arr: { date: new Date().toISOString().slice(0, 10), absent: {}, manual: {}, q: '' }, reqClass: '', reqTeacher: '', handFrom: '', handTo: '', handSel: null, freeD: null, freeP: null };
+const undoStack = [];
+
+function load() { try { const j = localStorage.getItem(KEY); if (j) return JSON.parse(j); } catch (e) { } return clone(SEED); }
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); U.saveOk = true; } catch (e) { U.saveOk = false; } }
+function snap() { undoStack.push(JSON.stringify(S)); if (undoStack.length > 40) undoStack.shift(); }
+function syncMirrors() { const m = S.mirrors || {}; for (const mp in m) { const bp = m[mp]; for (const k of Object.keys(S.grid)) if (k.split('|')[1] === mp) delete S.grid[k]; for (const k of Object.keys(S.grid)) { const [d, p, c] = k.split('|'); if (p === bp) S.grid[ck(d, mp, c)] = clone(S.grid[k]); } } }
+function mutate(fn, msg) { snap(); fn(); syncMirrors(); if (msg) { S.changes = S.changes || []; S.changes.push({ at: Date.now(), msg }); if (S.changes.length > 200) S.changes.shift(); } save(); render(); if (msg) toast(msg); }
+function undo() { if (!undoStack.length) return toast('Undo ke liye kuch nahi hai'); S = JSON.parse(undoStack.pop()); save(); render(); toast('Undo ho gaya'); }
+let toastT; function toast(m) { U.toast = m; const el = $('#toast'); el.textContent = m; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, 3200); }
+
+const tById = id => S.teachers.find(t => t.id === id);
+const cById = id => S.classes.find(c => c.id === id);
+const rById = id => S.reqs.find(r => r.id === id);
+const tName = id => (tById(id) || { name: '?' }).name;
+const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'x';
+const uniq = (base, list) => { let id = base, i = 2; while (list.some(x => x.id === id)) id = base + '-' + i++; return id; };
+const hue = id => { let h = 0; for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) % 360; return h; };
+const wingName = id => (S.wings.find(w => w.id === id) || { name: id }).name;
+const periodLabel = p => p.brk ? p.label : 'P' + p.label;
+const dayLabel = d => d === 'Daily' ? 'Roz (Daily)' : d;
+const sortedClasses = () => S.classes.slice().sort((a, b) => (a.wing === b.wing ? 0 : S.wings.findIndex(w => w.id === a.wing) - S.wings.findIndex(w => w.id === b.wing)) || a.grade - b.grade || a.sec - b.sec || a.name.localeCompare(b.name));
+const visibleClasses = () => sortedClasses().filter(c => U.wing === 'all' || c.wing === U.wing);
+function ensureDay() { if (!S.days.includes(U.day)) U.day = S.days[0]; }
+
+function placedMap() { return TT.placedCount(S); }
+function lessonIssues() { const v = TT.validate(S); const bad = new Set(); for (const i of v) if ((i.type === 'clash' || i.type === 'blocked') && i.classes) for (const c of i.classes) bad.add(ck(i.day, i.pid, c)); return { v, bad }; }
+
+/* ---------- lessons helpers ---------- */
+function removeLessonAt(day, pid, cid) {
+  const k = ck(day, pid, cid), ex = S.grid[k]; if (!ex) return;
+  const r = rById(ex.req); const grp = r ? r.classes : [cid];
+  for (const c of grp) { const kk = ck(day, pid, c); if (S.grid[kk] && S.grid[kk].req === ex.req) delete S.grid[kk]; }
+  delete S.grid[k];
+}
+function lockLesson(day, pid, cid, on) {
+  const ex = S.grid[ck(day, pid, cid)]; if (!ex) return; const r = rById(ex.req); const grp = r ? r.classes : [cid];
+  for (const c of grp) { const g = S.grid[ck(day, pid, c)]; if (g && g.req === ex.req) { if (on) g.lock = true; else delete g.lock; } }
+}
+function placeReq(day, pid, r, lock) {
+  for (const c of r.classes) { removeLessonAt(day, pid, c); }
+  for (const c of r.classes) S.grid[ck(day, pid, c)] = lock ? { req: r.id, lock: true } : { req: r.id };
+  const n = placedMap()[r.id] || 0; if (n > r.n) r.n = n;
+}
+function teacherBusyAt(tid, day, pid, exceptReq) {
+  for (const k in S.grid) { if (!k.startsWith(day + '|' + pid + '|')) continue; const r = rById(S.grid[k].req); if (r && r.teacher === tid && r.id !== exceptReq) return r; }
+  return null;
+}
+
+/* ---------- modal ---------- */
+function openModal(m) { U.modal = m; renderModal(); }
+function closeModal() { U.modal = null; renderModal(); }
+function renderModal() {
+  const el = $('#modal'); const m = U.modal; if (!m) { el.innerHTML = ''; return; }
+  el.innerHTML = `<div class="ov" data-act="ovclose"><div class="modal ${m.wide ? 'wide' : ''}" role="dialog" aria-modal="true">${m.html()}</div></div>`;
+}
+function askConfirm(msg, onYes, yesLabel = 'Haan, karo') {
+  openModal({ html: () => `<h3>Pakka?</h3><p>${esc(msg)}</p><div class="bar"><span class="sp"></span><button class="btn" data-act="mclose">Nahi</button><button class="btn pri" data-act="mok">${esc(yesLabel)}</button></div>`, ok: onYes });
+}
+function exportText(name, text, mime = 'text/plain') {
+  const showBox = () => openModal({ wide: true, html: () => `<h3>${esc(name)}</h3><p class="hint">Neeche ka text copy karke ${esc(name)} naam se save kar lein.</p><textarea id="exptxt" rows="14" readonly>${esc(text)}</textarea><div class="bar"><span class="sp"></span><button class="btn" data-act="mclose">Band</button><button class="btn pri" data-act="copyexp">Copy</button></div>` });
+  if (IN_FRAME) return showBox();
+  try { const b = new Blob(['\ufeff' + text], { type: mime + ';charset=utf-8' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click(); a.remove(); toast(name + ' download ho gayi'); } catch (e) { showBox(); }
+}
+async function copyText(t, ta) { try { await navigator.clipboard.writeText(t); toast('Copy ho gaya'); } catch (e) { if (ta) { ta.select(); } toast('Text select kar diya, Ctrl+C dabayein'); } }
+
+/* ---------- cell editor ---------- */
+function openCell(day, pid, cid) {
+  if (S.mirrors && S.mirrors[pid]) { const bp = S.mirrors[pid]; toast(`P${pid}, P${bp} ka copy hai. P${bp} badlein, ye apne aap badlega.`); pid = bp; }
+  const ex = S.grid[ck(day, pid, cid)]; const r0 = ex && rById(ex.req);
+  const M = { sel: r0 ? r0.id : 'none', teacher: r0 ? r0.teacher : (S.teachers[0] || {}).id, subject: r0 ? r0.subject : (S.subjects[0] || ''), lock: !!(ex && ex.lock) };
+  const pl = S.periods.find(p => p.id === pid);
+  openModal({
+    html: () => {
+      const c = cById(cid); const pm = placedMap();
+      const opts = S.reqs.filter(r => r.classes.includes(cid)).sort((a, b) => a.subject.localeCompare(b.subject));
+      let warn = '';
+      let tchosen = null, reqChosen = null;
+      if (M.sel === 'new') tchosen = M.teacher; else if (M.sel !== 'none') { reqChosen = rById(M.sel); tchosen = reqChosen && reqChosen.teacher; }
+      if (tchosen) { const b = teacherBusyAt(tchosen, day, pid, reqChosen && reqChosen.id); const inThisCell = r0 && r0.teacher === tchosen && r0.id === (reqChosen && reqChosen.id); if (b && !inThisCell) warn = `<div class="warnline">⚠ ${esc(tName(tchosen))} is time par pehle se ${esc(b.classes.join('+'))} me hai. Save karne par clash dikhega.</div>`; else warn = `<div class="okline">✓ ${esc(tName(tchosen))} is time par free hai</div>`; }
+      if (reqChosen && reqChosen.classes.length > 1) warn += `<div class="muted">Joint period: ${esc(reqChosen.classes.join(' + '))} dono me ek saath lagega.</div>`;
+      return `<h3>${esc(c.name)} · ${esc(dayLabel(day))} · ${esc(periodLabel(pl))}</h3>
+      <div class="row"><label class="f" style="flex:1"><span>Is period me kya hai</span>
+        <select id="m-sel" class="sel-wide"><option value="none" ${M.sel === 'none' ? 'selected' : ''}>— Khali —</option>
+        ${opts.map(r => `<option value="${r.id}" ${M.sel === r.id ? 'selected' : ''}>${esc(r.subject)} — ${esc(tName(r.teacher))}${r.classes.length > 1 ? ' (joint ' + esc(r.classes.join('+')) + ')' : ''} [${pm[r.id] || 0}/${r.n}]</option>`).join('')}
+        <option value="new" ${M.sel === 'new' ? 'selected' : ''}>+ Naya (teacher + subject chunein)</option></select></label></div>
+      ${M.sel === 'new' ? `<div class="row"><label class="f"><span>Teacher</span><select id="m-t">${S.teachers.slice().sort((a, b) => a.name.localeCompare(b.name)).map(t => `<option value="${t.id}" ${t.id === M.teacher ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></label>
+        <label class="f"><span>Subject</span><input type="text" id="m-s" list="subjlist" value="${esc(M.subject)}"></label></div>` : ''}
+      ${warn}
+      <label style="display:flex;gap:8px;align-items:center;margin:10px 0"><input type="checkbox" id="m-lock" ${M.lock ? 'checked' : ''}> 🔒 Lock (naya time table banane par ye period yahin rahega)</label>
+      <div class="bar"><span class="sp"></span><button class="btn" data-act="mclose">Cancel</button><button class="btn pri" data-act="mok">Save</button></div>`;
+    },
+    M, ok: () => {
+      mutate(() => {
+        removeLessonAt(day, pid, cid);
+        if (M.sel === 'none') return;
+        let r;
+        if (M.sel === 'new') {
+          const sub = (M.subject || '').trim() || 'Period'; r = S.reqs.find(x => x.teacher === M.teacher && x.subject === sub && x.classes.length === 1 && x.classes[0] === cid);
+          if (!r) { r = { id: 'r' + (S.nextReq++), classes: [cid], subject: sub, teacher: M.teacher, n: 0 }; S.reqs.push(r); }
+          if (!S.subjects.includes(sub)) S.subjects.push(sub);
+        } else r = rById(M.sel);
+        placeReq(day, pid, r, M.lock);
+      }, 'Period save ho gaya');
+    }
+  });
+}
+
+/* ---------- time table views ---------- */
+function cellHTML(day, pid, cid, ctx) {
+  const k = ck(day, pid, cid), g = S.grid[k];
+  if (!g) return `<td class="cell empty" tabindex="0" role="button" aria-label="Khali period, badalne ke liye Enter dabayein" data-act="cell" data-d="${esc(day)}" data-p="${pid}" data-c="${cid}"><div class="in">+</div></td>`;
+  const r = rById(g.req); const t = r && tById(r.teacher);
+  const cls = ['cell']; if (g.lock) cls.push('lock'); if (ctx.bad.has(k)) cls.push('clash'); if (U.hlT && r && r.teacher === U.hlT) cls.push('hl');
+  const joint = r && r.classes.length > 1;
+  const drag = r && !joint && !g.lock && !(S.mirrors && S.mirrors[pid]) ? 'draggable="true"' : '';
+  return `<td class="${cls.join(' ')}" ${drag} tabindex="0" role="button" aria-label="${esc((r ? r.subject + ', ' + (t ? t.name : '') : '') + (g.lock ? ', locked' : ''))}" style="--h:${hue(r ? r.teacher : 'x')}" data-act="cell" data-d="${esc(day)}" data-p="${pid}" data-c="${cid}" data-t="${r ? r.teacher : ''}" title="${esc((r ? r.subject : '?') + ' — ' + (t ? t.name : '?') + (joint ? ' (joint: ' + r.classes.join('+') + ')' : ''))}">
+    <div class="in"><div class="sb">${esc(r ? r.subject : '(req missing)')}</div><div class="tn">${esc(t ? t.name : '?')}</div></div>
+    <span class="ic">${joint ? '⛓' : ''}${g.lock ? '🔒' : ''}</span></td>`;
+}
+function viewMaster(ctx) {
+  const cls = visibleClasses(); const day = U.day;
+  const head = `<tr><th class="pc">Period</th>${cls.map(c => `<th>${esc(c.name)}<small>CT: ${esc(c.classTeacher ? tName(c.classTeacher) : '—')}</small></th>`).join('')}</tr>`;
+  const body = S.periods.map(p => p.brk ? `<tr><th class="pc">${esc(p.label)}</th><td class="brk" colspan="${cls.length}">${esc(p.label)}</td></tr>`
+    : `<tr><th class="pc">${esc(periodLabel(p))}<small>${S.mirrors && S.mirrors[p.id] ? '= P' + esc(S.mirrors[p.id]) : esc(p.time || '')}</small></th>${cls.map(c => cellHTML(day, p.id, c.id, ctx)).join('')}</tr>`).join('');
+  return `<div class="scroll"><table class="tt"><thead>${head}</thead><tbody>${body}</tbody></table></div>`;
+}
+function teacherSlotInfo(tid, day, pid) {
+  const out = []; for (const k in S.grid) { if (!k.startsWith(day + '|' + pid + '|')) continue; const r = rById(S.grid[k].req); if (r && r.teacher === tid) { if (!out.some(o => o.r === r)) out.push({ r, cid: k.split('|')[2], lock: !!S.grid[k].lock }); } }
+  return out;
+}
+function viewTeachers(ctx) {
+  const day = U.day; const per = S.periods; const ts = S.teachers.slice().sort((a, b) => a.name.localeCompare(b.name));
+  const head = `<tr><th class="pc">Teacher</th>${per.map(p => `<th style="min-width:${p.brk ? 40 : 84}px">${esc(p.brk ? p.label : periodLabel(p))}<small>${esc(p.time || '')}</small></th>`).join('')}<th style="min-width:60px">Total</th></tr>`;
+  const body = ts.map(t => {
+    let n = 0;
+    const tds = per.map(p => {
+      if (p.brk) return `<td class="brk">·</td>`;
+      const inf = teacherSlotInfo(t.id, day, p.id); const blocked = t.blocked && t.blocked[day + '|' + p.id];
+      if (!inf.length) return `<td class="free">${blocked ? '✕' : 'free'}</td>`;
+      n++;
+      const r = inf[0].r; const bad = inf.length > 1; const lk = inf.some(i => i.lock);
+      return `<td class="cell ${bad ? 'clash' : ''} ${lk ? 'lock' : ''} ${U.hlT === t.id ? 'hl' : ''}" style="--h:${hue(t.id)}" data-act="cell" data-d="${esc(day)}" data-p="${p.id}" data-c="${inf[0].cid}" title="${esc(r.subject)}"><div class="in"><div class="tn">${esc(inf.map(i => i.r.classes.join('+')).join(' / '))}</div><div class="sb">${esc(r.subject)}</div></div>${lk ? '<span class="ic">🔒</span>' : ''}</td>`;
+    }).join('');
+    return `<tr><th class="pc" style="text-align:left;min-width:120px;cursor:pointer" data-act="hlt" data-t="${t.id}">${esc(t.name)}</th>${tds}<td style="text-align:center;font-weight:700">${n}</td></tr>`;
+  }).join('');
+  return `<div class="scroll"><table class="tt"><thead>${head}</thead><tbody>${body}</tbody></table></div><p class="hint" style="margin-top:8px">“free” = us period me teacher khali hai (arrangement ke liye kaam aata hai). ✕ = teacher us time available nahi.</p>`;
+}
+function viewSingle(kind, ctx) {
+  const id = U.single; const days = S.days;
+  if (!id) return `<div class="msg">Upar se ${kind === 'class' ? 'class' : 'teacher'} chunein.</div>`;
+  const head = `<tr><th class="pc">Period</th>${days.map(d => `<th style="min-width:150px">${esc(dayLabel(d))}</th>`).join('')}</tr>`;
+  const body = S.periods.map(p => {
+    if (p.brk) return `<tr><th class="pc">${esc(p.label)}</th><td class="brk" colspan="${days.length}">${esc(p.label)}</td></tr>`;
+    const tds = days.map(d => {
+      if (kind === 'class') return cellHTML(d, p.id, id, ctx);
+      const inf = teacherSlotInfo(id, d, p.id); if (!inf.length) return `<td class="free">free</td>`;
+      const r = inf[0].r; return `<td class="cell ${inf[0].lock ? 'lock' : ''}" style="--h:${hue(id)}" data-act="cell" data-d="${esc(d)}" data-p="${p.id}" data-c="${inf[0].cid}"><div class="in"><div class="tn">${esc(r.classes.join('+'))}</div><div class="sb">${esc(r.subject)}</div></div>${inf[0].lock ? '<span class="ic">🔒</span>' : ''}</td>`;
+    }).join('');
+    return `<tr><th class="pc">${esc(periodLabel(p))}<small>${esc(p.time || '')}</small></th>${tds}</tr>`;
+  }).join('');
+  return `<div class="scroll"><table class="tt"><thead>${head}</thead><tbody>${body}</tbody></table></div>`;
+}
+function genPanel() {
+  const g = U.gen; if (!g) return '';
+  const ok = !g.unplaced.length && !g.lockConflicts.length;
+  return `<div class="msg ${ok ? 'ok' : 'warn'}"><b>${ok ? '✓ Time table ban gaya' : 'Time table ban gaya, par kuch periods nahi lag paye'}</b> — ${g.placed} periods lage (${(g.ms / 1000).toFixed(1)}s).${g.moved !== undefined ? ` Purane time table se <b>${g.moved}</b> period badle.` : ''}
+    ${g.unplaced.length ? `<ul>${g.unplaced.map(u => `<li><b>${esc(u.label)}</b> — ${u.count} period baaki. ${esc(u.reasons.join('; '))}</li>`).join('')}</ul>` : ''}
+    ${g.lockConflicts.length ? `<ul>${g.lockConflicts.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+    <div class="muted" style="margin-top:6px">Galti lage to upar “Undo” dabayein.</div></div>`;
+}
+function viewTT() {
+  ensureDay(); const ctx = lessonIssues(); const pm = placedMap();
+  const missing = S.reqs.reduce((a, r) => a + Math.max(0, r.n - (pm[r.id] || 0)), 0);
+  const clashes = ctx.v.filter(i => i.type === 'clash' || i.type === 'blocked').length;
+  const locks = Object.values(S.grid).filter(g => g.lock).length;
+  const sortedT = S.teachers.slice().sort((a, b) => a.name.localeCompare(b.name));
+  const views = [['master', 'Sab classes'], ['teachers', 'Sab teachers (free periods)'], ['class', 'Ek class'], ['teacher', 'Ek teacher']];
+  return `<div class="bar">
+      <label class="f"><span>Dekhne ka tarika</span><select id="v-view">${views.map(([v, l]) => `<option value="${v}" ${U.view === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      ${U.view === 'class' ? `<label class="f"><span>Class</span><select id="v-single"><option value="">— chunein —</option>${sortedClasses().map(c => `<option value="${c.id}" ${U.single === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>` : ''}
+      ${U.view === 'teacher' ? `<label class="f"><span>Teacher</span><select id="v-single"><option value="">— chunein —</option>${sortedT.map(t => `<option value="${t.id}" ${U.single === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></label>` : ''}
+      ${U.view === 'master' ? `<label class="f"><span>Wing</span><select id="v-wing"><option value="all">Sab</option>${S.wings.filter(w => S.classes.some(c => c.wing === w.id)).map(w => `<option value="${w.id}" ${U.wing === w.id ? 'selected' : ''}>${esc(w.name)}</option>`).join('')}</select></label>` : ''}
+      ${S.days.length > 1 && (U.view === 'master' || U.view === 'teachers') ? `<label class="f"><span>Din</span><select id="v-day">${S.days.map(d => `<option ${d === U.day ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select></label>` : ''}
+      <span class="sp"></span>
+      <span class="pill ${clashes ? 'bad' : 'ok'}">${clashes ? clashes + ' clash' : '✓ koi clash nahi'}</span>
+      <span class="pill ${missing ? 'warn' : 'ok'}">${missing ? missing + ' period baaki' : '✓ sab period lage'}</span>
+      <span class="pill gold">🔒 ${locks} locked</span>
+    </div>
+    <div class="card noprint"><h3>Auto Time Table</h3>
+      <div class="bar" style="margin:0">
+        <button class="btn pri" data-act="gen-fresh">⚡ Naya time table banao (locks ko chhod kar)</button>
+        <button class="btn" data-act="gen-fill">Sirf khali / baaki periods bharo</button>
+        <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="g-stick" ${U.stick ? 'checked' : ''}> Purane jaisa rakhne ki koshish</label>
+        <span class="sp"></span>
+        <button class="btn gold" data-act="lock-all">🔒 Sab lock</button><button class="btn" data-act="unlock-all">🔓 Sab unlock</button>
+      </div>
+      <p class="hint" style="margin:8px 0 0">Kisi period par click karke teacher/subject badlein ya 🔒 lock karein. Locked period naya time table banne par nahi hilta. Teacher ke naam par click (teachers view me) = uske sab periods highlight.</p>
+    </div>
+    ${genPanel()}
+    ${U.view === 'master' ? viewMaster(ctx) : U.view === 'teachers' ? viewTeachers(ctx) : viewSingle(U.view, ctx)}
+    <div class="lg"><span>🔒 locked</span><span>⛓ joint (ek teacher, ek saath kai sections)</span><span style="color:var(--bad)">■ lal border = clash</span><span>Rang = teacher ke hisaab se</span></div>`;
+}
+
+/* ===== EXTENSIONS: docx/grid importer with name matching, drag & drop, print sheets, versions ===== */
+const EXT = { click: {}, change: {}, chg: {} };
+
+/* ---------- .docx reader (zip + DecompressionStream, no library) ---------- */
+async function inflateRaw(u8) { const ds = new DecompressionStream('deflate-raw'); const w = ds.writable.getWriter(); w.write(u8); w.close(); return new Uint8Array(await new Response(ds.readable).arrayBuffer()); }
+async function unzipEntry(buf, name) {
+  const dv = new DataView(buf), u8 = new Uint8Array(buf); let e = buf.byteLength - 22;
+  while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--; if (e < 0) return null;
+  const n = dv.getUint16(e + 10, true); let p = dv.getUint32(e + 16, true);
+  for (let i = 0; i < n; i++) {
+    const method = dv.getUint16(p + 10, true), cs = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true), el = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), off = dv.getUint32(p + 42, true);
+    const nm = new TextDecoder().decode(u8.slice(p + 46, p + 46 + nl));
+    if (nm === name) { const lnl = dv.getUint16(off + 26, true), lel = dv.getUint16(off + 28, true); const d = u8.slice(off + 30 + lnl + lel, off + 30 + lnl + lel + cs); return method === 0 ? d : await inflateRaw(d); }
+    p += 46 + nl + el + cl;
+  }
+  return null;
+}
+async function docxTables(buf) {
+  const x = await unzipEntry(buf, 'word/document.xml'); if (!x) throw new Error('Ye valid .docx file nahi hai');
+  const doc = new DOMParser().parseFromString(new TextDecoder().decode(x), 'application/xml'); const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+  return [...doc.getElementsByTagNameNS(W, 'tbl')].map(tbl => [...tbl.childNodes].filter(r => r.localName === 'tr').map(tr => [...tr.childNodes].filter(c => c.localName === 'tc').map(tc => [...tc.getElementsByTagNameNS(W, 'p')].map(p => [...p.getElementsByTagNameNS(W, 't')].map(t => t.textContent).join('')).join(' ').replace(/\s+/g, ' ').trim())));
+}
+const pasteTables = txt => [txt.split(/\r?\n/).map(l => l.split('\t').map(c => c.replace(/\s+/g, ' ').trim())).filter(r => r.some(Boolean))];
+
+/* ---------- parse the school's grid layout: header row of classes, then (teacher row, subject row) per period ---------- */
+function parseGrid(tables) {
+  const entries = [], ct = {}, brk = new Set(); let pairs = 0, classes = [];
+  for (const T of tables) {
+    if (T.length < 3) continue; const hd = T[0]; const first = (hd[0] || '').trim(), last = (hd[hd.length - 1] || '').trim();
+    let pc = -1; if (!first || /period/i.test(first)) pc = 0; else if (!last || /period/i.test(last)) pc = hd.length - 1; if (pc < 0) continue;
+    const cols = hd.map((h, j) => [h, j]).filter(([h, j]) => j !== pc && h.trim()); if (cols.length < 2) continue;
+    let k = 0;
+    for (let i = 1; i + 1 < T.length; i += 2) {
+      const tr = T[i], sr = T[i + 1]; const label = (tr[0] || '').toLowerCase();
+      if (/^class/.test(label) || /^class/.test((sr[0] || '').toLowerCase())) { const ctr = /teacher/i.test(tr[0] || '') ? tr : /teacher/i.test(sr[0] || '') ? sr : null; if (ctr) cols.forEach(([h, j]) => { if (ctr[j]) ct[h] = ctr[j]; }); else if (i + 2 < T.length && /teacher/i.test(T[i + 1][0] || '')) cols.forEach(([h, j]) => { if (T[i + 1][j]) ct[h] = T[i + 1][j]; }); break; }
+      const rep = cols.filter(([h, j]) => (tr[j] || '').replace(/\s+/g, '').toLowerCase() === h.replace(/\s+/g, '').toLowerCase()).length;
+      if (rep >= Math.max(2, cols.length * 0.7)) { cols.forEach(([h, j]) => { if (sr[j]) ct[h] = sr[j]; }); break; }
+      const isLunch = cols.every(([, j]) => /^(lunch|break|recess)$/i.test((tr[j] || '').trim()));
+      if (isLunch) brk.add(k); else for (const [h, j] of cols) { const t = (tr[j] || '').trim(); if (t) entries.push({ cls: h, k, t, s: (sr[j] || '').trim() }); }
+      k++; pairs = Math.max(pairs, k);
+    }
+    classes = classes.concat(cols.map(c => c[0]));
+  }
+  // class-teacher row may be the very last row (no "Class" label above)
+  for (const T of tables) { const L = T[T.length - 1]; if (L && /class\s*teacher/i.test(L[0] || '')) { const hd = T[0]; hd.forEach((h, j) => { if (h.trim() && L[j] && !ct[h]) ct[h] = L[j]; }); } }
+  return { entries, ct, brk, pairs, classes };
+}
+const HON = /\b(miss|mis|misss|maam|mam|mma|madam|sir|ji)\b/g;
+const tKey = s => s.toLowerCase().replace(/[.,()\/]/g, ' ').replace(HON, ' ').replace(/\s+/g, ' ').trim();
+function lev(a, b) { const m = a.length, n = b.length; const d = Array.from({ length: m + 1 }, (_, i) => [i, ...Array(n).fill(0)]); for (let j = 1; j <= n; j++) d[0][j] = j; for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[m][n]; }
+const phon = w => w.replace(/x/g, 'ks').replace(/sh/g, 's').replace(/ph/g, 'f').replace(/w/g, 'v').replace(/h/g, '').replace(/oo/g, 'u').replace(/ee/g, 'i').replace(/(.)\1/g, '$1').replace(/y/g, 'i');
+const vtok = k => k.split(' ').filter(t => t === 'new' || t === 'old').sort().join();
+const core = k => k.split(' ').filter(t => t !== 'new' && t !== 'old').map(phon).sort();
+function nearKey(a, b) {
+  if (a === b) return true; if (vtok(a) !== vtok(b)) return false; const x = core(a).join(' '), y = core(b).join(' '); if (x === y) return true;
+  const L = Math.min(x.length, y.length); if (L < 4 || core(a).length !== core(b).length) return false; return lev(x, y) <= (L >= 7 ? 2 : 1);
+}
+// shorter key that is a unique token-prefix of exactly one other (e.g. "sanjay" -> "sanjay khan") is the same person
+const coreU = k => k.split(' ').filter(t => t !== 'new' && t !== 'old').map(phon);
+function prefixOf(a, b) { const x = coreU(a), y = coreU(b); return vtok(a) === vtok(b) && x.length < y.length && x.every((t, i) => t === y[i]); }
+function prettyName(raws, k) {
+  const best = Object.entries(raws).sort((a, b) => b[1] - a[1])[0][0]; const toks = tKey(best).split(' ').filter(t => t !== 'new' && t !== 'old');
+  const nm = toks.map(t => t.charAt(0).toUpperCase() + t.slice(1)).join(' '); const v = k.includes('new') ? ' (New)' : k.includes('old') ? ' (Old)' : ''; return nm + v;
+}
+function clusterTeachers(entries, ct) {
+  const cnt = {}; for (const e of entries) cnt[e.t] = (cnt[e.t] || 0) + 1; for (const v of Object.values(ct)) cnt[v] = (cnt[v] || 0) + 0.01;
+  const cl = []; for (const raw of Object.keys(cnt)) { const k = tKey(raw); let c = cl.find(x => nearKey(x.k, k)); if (!c) { c = { k, raws: {} }; cl.push(c); } c.raws[raw] = cnt[raw]; }
+  for (const c of cl.slice()) { if (!cl.includes(c)) continue; const hits = cl.filter(o => o !== c && prefixOf(c.k, o.k)); if (hits.length === 1) { for (const r in c.raws) hits[0].raws[r] = (hits[0].raws[r] || 0) + c.raws[r]; cl.splice(cl.indexOf(c), 1); } }
+  // a lone "(Old)/(New)" variant with no opposite sibling and exactly one untagged namesake is the same person
+  for (const c of cl.slice()) { if (!cl.includes(c) || !vtok(c.k)) continue; const base = core(c.k).join(' '); const opp = cl.some(o => o !== c && vtok(o.k) && vtok(o.k) !== vtok(c.k) && core(o.k).join(' ') === base); const plain = cl.filter(o => o !== c && !vtok(o.k) && core(o.k).join(' ') === base); if (!opp && plain.length === 1) { for (const r in c.raws) plain[0].raws[r] = (plain[0].raws[r] || 0) + c.raws[r]; cl.splice(cl.indexOf(c), 1); } }
+  const exist = S.teachers.map(t => ({ t, k: tKey(t.name) }));
+  for (const c of cl) { const m = exist.find(x => nearKey(x.k, c.k)); c.name = m ? m.t.name : prettyName(c.raws, c.k); c.known = !!m; }
+  return cl.sort((a, b) => a.name.localeCompare(b.name));
+}
+const ABBR = { r: 'reading', eng: 'english', syll: 'syllabus', sy: 'syllabus', syl: 'syllabus', sy11: 'syllabus', dic: 'dictation', dict: 'dictation', rea: 'reading', readi: 'reading', read: 'reading', math: 'maths', sci: 'science', scien: 'science', scienc: 'science', com: 'computer', comp: 'computer', gkp: 'gk', hinid: 'hindi', hin: 'hindi' };
+const sKey = s => s.toLowerCase().replace(/\bg\s*\.?\s*k\b/g, 'gk').replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(Boolean).map(t => ABBR[t] || t).filter((t, i, a) => a.indexOf(t) === i).join(' ');
+function clusterSubjects(entries) {
+  const cnt = {}; for (const e of entries) if (e.s) cnt[e.s] = (cnt[e.s] || 0) + 1; const cl = [];
+  for (const raw of Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])) { const k = sKey(raw); let c = cl.find(x => x.k.split(' ').sort().join(' ') === k.split(' ').sort().join(' ')); if (!c) { c = { k, raws: {} }; cl.push(c); } c.raws[raw] = cnt[raw]; }
+  const exist = S.subjects.map(s => ({ s, k: sKey(s) }));
+  for (const c of cl) { const kt = new Set(c.k.split(' ')); const sk = k => k.split(' ').sort().join(' '); const m = exist.find(x => sk(x.k) === sk(c.k)) || exist.find(x => { const et = x.k.split(' '); return kt.size < et.length && [...kt].every(t => et.includes(t)) && c.k.split(' ').length === 1; }); c.name = m ? m.s : c.k.split(' ').map(t => t.charAt(0).toUpperCase() + t.slice(1)).join(' '); c.known = !!m; }
+  return cl.sort((a, b) => a.name.localeCompare(b.name));
+}
+const normCls = n => { n = n.replace(/\s+/g, ' ').trim(); const m = n.match(/^(I|II|III|IV|V|VI|VII|VIII|IX|X|XI|XII)\s*([A-Za-z])\s*(\d+)$/i); return m ? `${m[1].toUpperCase()} ${m[2].toUpperCase()}${m[3]}` : n; };
+const ROMAN = { I: 1, II: 2, III: 3, IV: 4, V: 5, VI: 6, VII: 7, VIII: 8, IX: 9, X: 10, XI: 11, XII: 12 };
+function impLessons() {
+  const I = U.imp; const tmap = {}; for (const c of I.teachers) for (const r of Object.keys(c.raws)) tmap[r] = c.name.trim(); const smap = {}; for (const c of I.subjects) for (const r of Object.keys(c.raws)) smap[r] = c.name.trim();
+  const cmap = {}; for (const c of I.classes) cmap[c.raw] = c.name.trim();
+  const g = new Map(); for (const e of I.entries) { const k = e.k + '|' + (tmap[e.t] || e.t); if (!g.has(k)) g.set(k, { k: e.k, t: tmap[e.t] || e.t, items: [] }); g.get(k).items.push({ cls: cmap[e.cls] || e.cls, s: smap[e.s] || e.s || 'Period' }); }
+  const lessons = [], warn = [];
+  for (const x of g.values()) { const cs = [...new Set(x.items.map(i => i.cls))].sort(); const subs = [...new Set(x.items.map(i => i.s))]; if (subs.length > 1) warn.push(`P${x.k}: ${x.t} ek saath ${cs.join('+')} me alag subject (${subs.join(' / ')}) — joint maana`); lessons.push({ k: x.k, t: x.t, s: x.items[0].s, cs }); }
+  return { lessons, warn, cmap, tmap };
+}
+function applyImport() {
+  const I = U.imp; const { lessons, cmap, tmap } = impLessons(); const wing = I.wing; let newT = 0, newC = 0;
+  while (S.periods.length < I.pairs) S.periods.push({ id: String(S.periods.length), label: String(S.periods.length), time: '', brk: false });
+  for (const k of I.brk) if (S.periods[k]) S.periods[k].brk = true; const pidOf = k => S.periods[k].id;
+  const cid = {}; for (const c of I.classes) { const nm = cmap[c.raw]; let cl = S.classes.find(x => x.name.toLowerCase() === nm.toLowerCase()); if (!cl) { const m = nm.match(/^([IVX]+|\d+)\s*[A-Za-z]?\s*(\d*)/); cl = { id: uniq(slug(nm), S.classes), name: nm, wing, grade: m ? (ROMAN[m[1].toUpperCase()] || +m[1] || 0) : 0, sec: +(m && m[2]) || 0, classTeacher: null }; S.classes.push(cl); newC++; } cid[c.raw] = cl.id; }
+  const inSet = new Set(Object.values(cid)); for (const k of Object.keys(S.grid)) if (inSet.has(k.split('|')[2])) delete S.grid[k];
+  for (const r of S.reqs) r.classes = r.classes.filter(c => !inSet.has(c)); S.reqs = S.reqs.filter(r => r.classes.length);
+  const tid = {}; const getT = n => { if (tid[n]) return tid[n]; let t = S.teachers.find(x => x.name.toLowerCase() === n.toLowerCase()); if (!t) { t = { id: uniq(slug(n), S.teachers), name: n, wings: [wing], maxDay: null, blocked: {}, noSub: false }; S.teachers.push(t); newT++; } return tid[n] = t.id; };
+  const day = S.days[0];
+  for (const L of lessons) { if (S.mirrors && S.mirrors[pidOf(L.k)]) continue; const cs = L.cs.map(n => { const raw = I.classes.find(c => cmap[c.raw] === n); return raw ? cid[raw.raw] : null; }).filter(Boolean).sort(); const t = getT(L.t); let r = S.reqs.find(q => q.teacher === t && q.subject === L.s && q.classes.join() === cs.join()); if (!r) { r = { id: 'r' + (S.nextReq++), classes: cs, subject: L.s, teacher: t, n: 0 }; S.reqs.push(r); } r.n++; for (const c of cs) S.grid[ck(day, pidOf(L.k), c)] = { req: r.id }; if (!S.subjects.includes(L.s)) S.subjects.push(L.s); }
+  for (const c of I.classes) { const raw = I.ct[c.raw]; if (raw) { const tn = tmap[raw]; if (tn) { const cl = cById(cid[c.raw]); cl.classTeacher = getT(tn); } } }
+  const base = {}; for (const k in S.grid) { const [d, p] = k.split('|'); if (!(S.mirrors && S.mirrors[p])) { const rq = S.grid[k].req; (base[rq] = base[rq] || new Set()).add(p + '|' + (rById(rq) || { classes: [] }).classes.length); } }
+  for (const r of S.reqs) if (base[r.id]) r.n = new Set([...base[r.id]].map(x => x.split('|')[0])).size;
+  return `${I.classes.length} classes (${newC} nayi), ${newT} naye teacher, ${lessons.length} periods import hue`;
+}
+function viewImport() {
+  const I = U.imp;
+  const head = `<h2>Time table import (aapki Word / Excel file se)</h2><p class="hint">Apni <b>.docx</b> file chunein (jis format me Class 1–5 ka time table bana tha: upar class ke naam, har period ke neeche teacher aur subject) ya Word / Excel ki table copy karke paste karein. Software naam ki alag-alag spelling (Mushkan / Muskan, Bhumi / Bhoomi) apne aap ek karne ki koshish karta hai. Import se pehle aap sab check aur theek kar sakte hain.</p>
+  <div class="card"><div class="row"><label class="f"><span>Wing</span><select id="imp-wing">${S.wings.map(w => `<option value="${w.id}" ${I && I.wing === w.id ? 'selected' : ''}>${esc(w.name)}</option>`).join('')}</select></label>
+  <label class="btn pri">📄 .docx file chunein<input type="file" id="imp-docx" accept=".docx" hidden></label><span class="muted">ya table paste karein:</span></div>
+  <textarea id="imp-paste" rows="4" placeholder="Word / Excel se table copy karke yahan paste karein"></textarea><div class="bar" style="margin:8px 0 0"><button class="btn" data-act="imp-paste">Paste ki hui table padhein</button></div></div>`;
+  if (!I) return head;
+  const { lessons, warn } = impLessons(); const clashes = []; const seen = {};
+  for (const L of lessons) { const kk = L.k + '|' + L.t; if (seen[kk]) clashes.push(`P${L.k}: ${L.t} do alag jagah (${seen[kk].cs.join('+')} aur ${L.cs.join('+')})`); seen[kk] = L; }
+  const rawList = o => Object.entries(o).sort((a, b) => b[1] - a[1]).map(([r, n]) => `${esc(r)}${n >= 1 ? ' ×' + Math.round(n) : ''}`).join(' · ');
+  return head + `<div class="msg ${I.entries.length ? 'ok' : 'bad'}"><b>${esc(I.file)}</b>: ${I.classes.length} classes, ${I.pairs} periods, ${I.entries.length} entries mile${I.brk.size ? ' (break: P' + [...I.brk].join(', P') + ')' : ''}.${S.mirrors && Object.keys(S.mirrors).length ? ' Copy periods (' + Object.keys(S.mirrors).map(m => 'P' + m).join(', ') + ') file se nahi, apne original period se bante hain.' : ''}</div>
+  ${warn.length ? `<div class="msg warn"><b>Dhyan dein (source file me shayad galti):</b><ul>${warn.slice(0, 8).map(w => `<li>${esc(w)}</li>`).join('')}</ul></div>` : ''}
+  <div class="grid2"><div class="card"><h3>Teachers (${I.teachers.length}) <span class="muted" style="font-weight:400">— spelling ek karein: dono ka same naam likh dein</span></h3><div class="tbl-sc" style="max-height:420px"><table class="list"><thead><tr><th>File me kaise likha tha</th><th>Final naam</th></tr></thead><tbody>
+    ${I.teachers.map((c, i) => `<tr><td style="font-size:12px">${rawList(c.raws)}</td><td><input type="text" list="tlist" value="${esc(c.name)}" data-chg="imp-t" data-i="${i}" style="width:170px">${c.known ? ' <span class="pill ok">pehle se hai</span>' : ' <span class="pill gold">naya</span>'}</td></tr>`).join('')}</tbody></table></div></div>
+  <div class="card"><h3>Subjects (${I.subjects.length})</h3><div class="tbl-sc" style="max-height:420px"><table class="list"><thead><tr><th>File me kaise likha tha</th><th>Final naam</th></tr></thead><tbody>
+    ${I.subjects.map((c, i) => `<tr><td style="font-size:12px">${rawList(c.raws)}</td><td><input type="text" list="subjlist" value="${esc(c.name)}" data-chg="imp-s" data-i="${i}" style="width:170px">${c.known ? ' <span class="pill ok">pehle se hai</span>' : ''}</td></tr>`).join('')}</tbody></table></div></div></div>
+  <div class="card"><h3>Classes</h3><div class="chips">${I.classes.map((c, i) => `<label class="chip" style="cursor:default">${esc(c.raw)} → <input type="text" value="${esc(c.name)}" data-chg="imp-c" data-i="${i}" style="width:90px;padding:1px 4px"></label>`).join('')}</div></div>
+  <datalist id="tlist">${S.teachers.map(t => `<option value="${esc(t.name)}">`).join('')}</datalist>
+  ${clashes.length ? `<div class="msg bad"><b>${clashes.length} clash:</b> in naamon ko ek karne se ek teacher ek hi time par do jagah aa raha hai. Ya to naam alag rakhein ya file theek karein.<ul>${clashes.slice(0, 8).map(w => `<li>${esc(w)}</li>`).join('')}</ul></div>` : `<div class="msg ok">✓ In naamon ke saath koi clash nahi aata.</div>`}
+  <div class="bar"><span class="sp"></span><span class="muted">Jin classes ka data file me hai, unka purana data replace hoga (Undo se wapas aa sakta hai).</span><button class="btn pri" data-act="imp-go">Import karo</button></div>`;
+}
+function setImport(tables, file) {
+  const g = parseGrid(tables); if (!g.entries.length) throw new Error('Table ka format samajh nahi aaya. Upar class ke naam aur har period ke teacher/subject ki do rows chahiye.');
+  const wing = (U.imp && U.imp.wing) || ($('#imp-wing') && $('#imp-wing').value) || S.wings[0].id;
+  U.imp = { file, wing, entries: g.entries, ct: g.ct, brk: g.brk, pairs: g.pairs, classes: [...new Set(g.classes)].map(raw => ({ raw, name: normCls(raw) })), teachers: clusterTeachers(g.entries, g.ct), subjects: clusterSubjects(g.entries) };
+  render();
+}
+Object.assign(EXT.click, {
+  'imp-paste': () => { try { setImport(pasteTables($('#imp-paste').value), 'Paste ki hui table'); } catch (e) { toast(e.message); } },
+  'imp-go': () => { let msg; try { mutate(() => { msg = applyImport(); S.changes.push({ at: Date.now(), msg: 'Import: ' + msg }); }); U.imp = null; U.tab = 'tt'; U.gen = null; render(); toast(msg); } catch (e) { undoStack.pop(); toast('Import fail: ' + e.message); } }
+});
+Object.assign(EXT.change, {
+  'imp-wing': t => { if (U.imp) U.imp.wing = t.value; },
+  'imp-docx': t => { const f = t.files[0]; if (!f) return; f.arrayBuffer().then(b => docxTables(b)).then(tb => setImport(tb, f.name)).catch(e => toast(e.message || 'File padh nahi payi')); }
+});
+Object.assign(EXT.chg, { 'imp-t': (t, d) => { U.imp.teachers[+d.i].name = t.value; render(); }, 'imp-s': (t, d) => { U.imp.subjects[+d.i].name = t.value; render(); }, 'imp-c': (t, d) => { U.imp.classes[+d.i].name = t.value; render(); } });
+
+/* ---------- drag & drop: move / swap periods inside a class column ---------- */
+let DRAG = null;
+function lessonAt(day, pid, cid) { const g = S.grid[ck(day, pid, cid)]; if (!g) return null; const r = rById(g.req); return r ? { g, r } : null; }
+function swapCheck(day, p1, p2, cid) {
+  if (p1 === p2 || (S.mirrors && (S.mirrors[p1] || S.mirrors[p2]))) return false; const a = lessonAt(day, p1, cid), b = lessonAt(day, p2, cid); if (!a || a.r.classes.length > 1 || a.g.lock) return false;
+  if (b && (b.r.classes.length > 1 || b.g.lock)) return false;
+  const blk = (t, p) => { const T = tById(t); return T && T.blocked && T.blocked[day + '|' + p]; };
+  if (blk(a.r.teacher, p2) || teacherBusyAt(a.r.teacher, day, p2, b && b.r.id)) return false;
+  if (b && (blk(b.r.teacher, p1) || teacherBusyAt(b.r.teacher, day, p1, a.r.id))) return false;
+  return true;
+}
+document.addEventListener('dragstart', e => {
+  const td = e.target.closest && e.target.closest('td.cell[draggable=true]'); if (!td) return; DRAG = { d: td.dataset.d, p: td.dataset.p, c: td.dataset.c };
+  e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', 'period'); } catch (x) { }
+  document.querySelectorAll(`td.cell[data-c="${DRAG.c}"]`).forEach(x => { if (x === td) return; x.classList.add(swapCheck(DRAG.d, DRAG.p, x.dataset.p, DRAG.c) ? 'dnd-ok' : 'dnd-no'); });
+});
+document.addEventListener('dragover', e => { const td = e.target.closest && e.target.closest('td.dnd-ok'); if (td) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; } });
+document.addEventListener('drop', e => { const td = e.target.closest && e.target.closest('td.dnd-ok'); if (!td || !DRAG) return; e.preventDefault(); const D = DRAG; DRAG = null; const p2 = td.dataset.p;
+  mutate(() => { const k1 = ck(D.d, D.p, D.c), k2 = ck(D.d, p2, D.c); const a = S.grid[k1], b = S.grid[k2]; S.grid[k2] = a; if (b) S.grid[k1] = b; else delete S.grid[k1]; S.changes.push({ at: Date.now(), msg: `${(cById(D.c) || {}).name}: period ${D.p} ↔ ${p2} badla` }); }, 'Period badal gaya'); });
+document.addEventListener('dragend', () => { DRAG = null; document.querySelectorAll('.dnd-ok,.dnd-no').forEach(x => x.classList.remove('dnd-ok', 'dnd-no')); });
+
+/* ---------- print sheets ---------- */
+function sheetFor(kind, id) {
+  const days = S.days, per = S.periods; const cls = kind === 'class' ? cById(id) : null, t = kind === 'teacher' ? tById(id) : null;
+  const head = kind === 'class' ? `<b>Class ${esc(cls.name)}</b> · Class Teacher: ${esc(cls.classTeacher ? tName(cls.classTeacher) : '—')}` : `<b>${esc(t.name)}</b> · ${esc(wingName((t.wings || [])[0]))}`;
+  const cellTxt = (d, p) => { if (kind === 'class') { const l = lessonAt(d, p.id, id); return l ? `<b>${esc(l.r.subject)}</b><br><span>${esc(tName(l.r.teacher))}</span>` : ''; } const i = teacherSlotInfo(id, d, p.id); return i.length ? `<b>${esc(i.map(x => x.r.classes.map(c => (cById(c) || { name: c }).name).join('+')).join(' / '))}</b><br><span>${esc(i[0].r.subject)}</span>` : '<span class="muted">free</span>'; };
+  return `<section class="sheet"><div class="sh-h"><div><div class="sh-s">${esc(S.school)}</div><div>${head}</div></div><div class="muted">Time Table · ${esc(new Date().toLocaleDateString('en-GB'))}</div></div>
+  <table class="sh-t"><thead><tr><th>Period</th><th>Time</th>${days.map(d => `<th>${esc(d === 'Daily' ? 'Roz' : d)}</th>`).join('')}</tr></thead><tbody>${per.map(p => p.brk ? `<tr class="br"><td colspan="${2 + days.length}">${esc(p.label)}</td></tr>` : `<tr><td>${esc(periodLabel(p))}</td><td>${esc(p.time || '')}</td>${days.map(d => `<td>${cellTxt(d, p)}</td>`).join('')}</tr>`).join('')}</tbody></table></section>`;
+}
+function viewPrint() {
+  U.pk = U.pk || 'class'; const ids = U.pk === 'class' ? visibleClasses().map(c => c.id) : S.teachers.slice().sort((a, b) => a.name.localeCompare(b.name)).map(t => t.id);
+  return `<div class="bar noprint"><h2 style="margin:0">Print sheets</h2><span class="sp"></span>
+    <label class="f"><span>Kiske liye</span><select id="pk-kind"><option value="class" ${U.pk === 'class' ? 'selected' : ''}>Class-wise (har class ka alag page)</option><option value="teacher" ${U.pk === 'teacher' ? 'selected' : ''}>Teacher-wise (har teacher ka alag page)</option></select></label>
+    ${U.pk === 'class' ? `<label class="f"><span>Wing</span><select id="v-wing"><option value="all">Sab</option>${S.wings.filter(w => S.classes.some(c => c.wing === w.id)).map(w => `<option value="${w.id}" ${U.wing === w.id ? 'selected' : ''}>${esc(w.name)}</option>`).join('')}</select></label>` : ''}
+    ${IN_FRAME ? '<span class="muted">Print ke liye offline .html file kholein</span>' : '<button class="btn pri" data-act="print">🖨 Print / PDF save</button>'}</div>
+  <div class="sheets">${ids.map(i => sheetFor(U.pk, i)).join('')}</div>`;
+}
+EXT.change['pk-kind'] = t => { U.pk = t.value; render(); };
+
+/* ---------- versions, activity log, backup reminder ---------- */
+const SNAP_KEYS = ['grid', 'reqs', 'teachers', 'classes', 'periods', 'days', 'subjects', 'nextReq'];
+function diffCount(a, b) { let n = 0; const ks = new Set([...Object.keys(a), ...Object.keys(b)]); for (const k of ks) if (!a[k] || !b[k] || a[k].req !== b[k].req) n++; return n; }
+function versionsCard() {
+  const V = S.versions || [];
+  return `<div class="card"><h3>Saved versions (time table ka snapshot)</h3><p class="hint">Koi bada badlav karne se pehle version save kar lein, taaki ek click me wapas aa sakein.</p>
+  <div class="row"><label class="f" style="flex:1"><span>Version ka naam</span><input type="text" id="ver-name" placeholder="jaise: Half-yearly ke baad"></label><button class="btn pri" data-act="ver-save">Save version</button></div>
+  ${V.length ? `<table class="list"><tbody>${V.slice().reverse().map(v => `<tr><td><b>${esc(v.name)}</b><div class="muted" style="font-size:11px">${new Date(v.at).toLocaleString('en-GB')}</div></td><td>${diffCount(S.grid, v.data.grid)} cells ka farak</td><td class="nowrap"><button class="btn sm" data-act="ver-restore" data-id="${v.id}">Restore</button> <button class="btn sm danger" data-act="ver-del" data-id="${v.id}">Hatao</button></td></tr>`).join('')}</tbody></table>` : '<span class="muted">Abhi koi version save nahi.</span>'}</div>`;
+}
+function logCard() { const L = (S.changes || []).slice(-30).reverse(); return `<div class="card"><h3>Activity log (kisne kya badla)</h3>${L.length ? `<div class="tbl-sc" style="max-height:260px"><table class="list"><tbody>${L.map(c => `<tr><td class="nowrap muted" style="font-size:11px">${new Date(c.at).toLocaleString('en-GB')}</td><td>${esc(c.msg)}</td></tr>`).join('')}</tbody></table></div>` : '<span class="muted">Abhi koi record nahi.</span>'}</div>`; }
+Object.assign(EXT.click, {
+  'ver-save': () => { const n = ($('#ver-name').value || '').trim() || 'Version ' + ((S.versions || []).length + 1); mutate(() => { S.versions = S.versions || []; const data = {}; for (const k of SNAP_KEYS) data[k] = clone(S[k]); S.versions.push({ id: 'v' + Date.now(), name: n, at: Date.now(), data }); if (S.versions.length > 12) S.versions.shift(); }, '“' + n + '” save ho gaya'); },
+  'ver-restore': el => askConfirm('Is version par wapas jayein? Abhi ka time table badal jayega (Undo se wapas aa sakta hai).', () => mutate(() => { const v = S.versions.find(x => x.id === el.dataset.id); for (const k of SNAP_KEYS) S[k] = clone(v.data[k]); S.changes.push({ at: Date.now(), msg: 'Version restore: ' + v.name }); U.gen = null; }, 'Version restore ho gaya')),
+  'ver-del': el => mutate(() => { S.versions = S.versions.filter(x => x.id !== el.dataset.id); })
+});
+
+/* ===== REQUIREMENTS ===== */
+function loadStats() {
+  const tl = {}, cl = {}; for (const r of S.reqs) { tl[r.teacher] = (tl[r.teacher] || 0) + r.n; for (const c of r.classes) cl[c] = (cl[c] || 0) + r.n; }
+  return { tl, cl, slots: S.days.length * TT.teachingPeriods(S).length };
+}
+function viewReq() {
+  const pm = placedMap(); const st = loadStats();
+  let rows = S.reqs.slice(); if (U.reqClass) rows = rows.filter(r => r.classes.includes(U.reqClass)); if (U.reqTeacher) rows = rows.filter(r => r.teacher === U.reqTeacher);
+  rows.sort((a, b) => a.classes[0].localeCompare(b.classes[0], undefined, { numeric: true }) || a.subject.localeCompare(b.subject));
+  const ts = S.teachers.slice().sort((a, b) => a.name.localeCompare(b.name));
+  const over = S.classes.filter(c => (st.cl[c.id] || 0) > st.slots).map(c => c.name);
+  const overT = S.teachers.filter(t => (st.tl[t.id] || 0) > st.slots).map(t => t.name);
+  return `<h2>Kaun kya padhata hai</h2><p class="hint">Ye time table ka asli input hai: kis class ko kaun sa teacher kaun sa subject ${S.days.length > 1 ? 'hafte me' : 'roz'} kitne period padhata hai. Auto-generate isi list se time table banata hai. “Joint” = ek teacher kai sections ko ek saath padhata hai.</p>
+  ${over.length || overT.length ? `<div class="msg bad">Slots (${st.slots}) se zyada periods: ${over.length ? 'Classes: ' + esc(over.join(', ')) + '. ' : ''}${overT.length ? 'Teachers: ' + esc(overT.join(', ')) + ' (joint periods alag se ginte hain, isliye ye sirf chetavani hai)' : ''}</div>` : ''}
+  <div class="bar"><label class="f"><span>Class filter</span><select id="rq-c"><option value="">Sab</option>${sortedClasses().map(c => `<option value="${c.id}" ${U.reqClass === c.id ? 'selected' : ''}>${esc(c.name)} (${st.cl[c.id] || 0}/${st.slots})</option>`).join('')}</select></label>
+    <label class="f"><span>Teacher filter</span><select id="rq-t"><option value="">Sab</option>${ts.map(t => `<option value="${t.id}" ${U.reqTeacher === t.id ? 'selected' : ''}>${esc(t.name)} (${st.tl[t.id] || 0})</option>`).join('')}</select></label>
+    <span class="sp"></span><button class="btn pri" data-act="req-add">+ Naya requirement</button></div>
+  <div class="tbl-sc"><table class="list"><thead><tr><th>Class</th><th>Subject</th><th>Teacher</th><th>${S.days.length > 1 ? 'Periods / hafta' : 'Periods / din'}${S.mirrors && Object.keys(S.mirrors).length ? ' <span class="muted" title="Copy periods (P10, P11) alag se judte hain">(copy periods chhod kar)</span>' : ''}</th><th>Lage hain</th><th></th></tr></thead><tbody>
+  ${rows.map(r => { const n = pm[r.id] || 0; return `<tr><td>${esc(r.classes.map(c => (cById(c) || { name: c }).name).join(' + '))}${r.classes.length > 1 ? ' <span class="pill">joint</span>' : ''}</td>
+    <td><input type="text" list="subjlist" value="${esc(r.subject)}" data-chg="rq-sub" data-id="${r.id}" style="width:160px"></td>
+    <td><select data-chg="rq-teacher" data-id="${r.id}">${ts.map(t => `<option value="${t.id}" ${t.id === r.teacher ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></td>
+    <td><input type="number" min="0" max="60" value="${r.n}" data-chg="rq-n" data-id="${r.id}"></td>
+    <td><span class="pill ${n === r.n ? 'ok' : n < r.n ? 'warn' : 'bad'}">${n}/${r.n}</span></td>
+    <td><button class="btn sm danger" data-act="req-del" data-id="${r.id}">Hatao</button></td></tr>`; }).join('')}
+  </tbody></table></div>`;
+}
+function openAddReq() {
+  const M = { classes: [], subject: '', teacher: S.teachers[0] && S.teachers[0].id, n: 1, cq: '' };
+  openModal({
+    M, wide: true, html: () => `<h3>Naya requirement</h3>
+    <div class="row"><label class="f" style="flex:1"><span>Subject</span><input type="text" id="ra-s" list="subjlist" value="${esc(M.subject)}"></label>
+    <label class="f"><span>Teacher</span><select id="ra-t">${S.teachers.slice().sort((a, b) => a.name.localeCompare(b.name)).map(t => `<option value="${t.id}" ${t.id === M.teacher ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></label>
+    <label class="f"><span>Periods</span><input type="number" id="ra-n" min="1" value="${M.n}"></label></div>
+    <div class="muted" style="margin-bottom:6px">Class chunein (ek se zyada = joint period):</div>
+    <div class="chips">${sortedClasses().map(c => `<span class="chip ${M.classes.includes(c.id) ? 'on' : ''}" data-act="ra-c" data-id="${c.id}">${esc(c.name)}</span>`).join('')}</div>
+    <div class="bar" style="margin-top:12px"><span class="sp"></span><button class="btn" data-act="mclose">Cancel</button><button class="btn pri" data-act="mok">Add</button></div>`,
+    ok: () => {
+      if (!M.classes.length || !M.teacher) return toast('Class aur teacher chunein');
+      mutate(() => { const sub = M.subject.trim() || 'Period'; S.reqs.push({ id: 'r' + (S.nextReq++), classes: M.classes.slice(), subject: sub, teacher: M.teacher, n: Math.max(1, +M.n || 1) }); if (!S.subjects.includes(sub)) S.subjects.push(sub); }, 'Requirement add ho gaya (Auto banao se lagayein)');
+    }
+  });
+}
+
+/* ===== TEACHERS ===== */
+function teacherLockCount(tid) { let n = 0; for (const k in S.grid) { const g = S.grid[k]; if (g.lock) { const r = rById(g.req); if (r && r.teacher === tid) n++; } } return n; }
+function viewTeachersTab() {
+  const st = loadStats(); const ts = S.teachers.slice().sort((a, b) => a.name.localeCompare(b.name));
+  if (!U.handFrom) U.handFrom = ts[0] && ts[0].id; if (!U.handTo) U.handTo = ts[1] && ts[1].id;
+  const fromReqs = S.reqs.filter(r => r.teacher === U.handFrom);
+  if (!U.handSel) U.handSel = new Set(fromReqs.map(r => r.id));
+  const cts = {}; for (const c of S.classes) if (c.classTeacher) (cts[c.classTeacher] = cts[c.classTeacher] || []).push(c.name);
+  return `<h2>Teachers</h2><p class="hint">Naya teacher aaye ya koi chala jaye to “Periods hand-over” se uske periods dusre teacher ko de dein. Time table me sirf wahi periods hilte hain jo clash karte hain, baaki jaisa tha waisa rehta hai.</p>
+  <div class="grid2"><div class="card"><h3>Naya teacher add karein</h3><div class="row"><label class="f" style="flex:1"><span>Naam</span><input type="text" id="nt-name" placeholder="jaise: Neha Mam"></label>
+    <label class="f"><span>Wing</span><select id="nt-wing">${S.wings.map(w => `<option value="${w.id}">${esc(w.name)}</option>`).join('')}</select></label><button class="btn pri" data-act="t-add">Add</button></div></div>
+  <div class="card"><h3>Periods hand-over (teacher chala gaya / naya teacher aaya)</h3>
+    <div class="row"><label class="f"><span>Kisse (purana)</span><select id="h-from">${ts.map(t => `<option value="${t.id}" ${t.id === U.handFrom ? 'selected' : ''}>${esc(t.name)} (${st.tl[t.id] || 0})</option>`).join('')}</select></label>
+    <label class="f"><span>Kisko (naya)</span><select id="h-to">${ts.map(t => `<option value="${t.id}" ${t.id === U.handTo ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></label></div>
+    <div class="chips" style="margin-bottom:10px">${fromReqs.length ? fromReqs.map(r => `<span class="chip ${U.handSel.has(r.id) ? 'on' : ''}" data-act="h-tog" data-id="${r.id}">${esc(r.classes.map(c => (cById(c) || { name: c }).name).join('+'))} · ${esc(r.subject)} ×${r.n}</span>`).join('') : '<span class="muted">Is teacher ke koi periods nahi.</span>'}</div>
+    <div class="bar" style="margin:0"><button class="btn" data-act="h-all">Sab chunein</button><button class="btn pri" data-act="h-go" ${fromReqs.length && U.handFrom !== U.handTo ? '' : 'disabled'}>Hand-over karo + time table theek karo</button></div></div></div>
+  <div class="tbl-sc"><table class="list"><thead><tr><th>Teacher</th><th>Wing</th><th>Class teacher</th><th>Periods</th><th>Max/din</th><th>Arrangement me na lagayein</th><th>Locks</th><th></th></tr></thead><tbody>
+  ${ts.map(t => `<tr><td><input type="text" value="${esc(t.name)}" data-chg="t-name" data-id="${t.id}" style="width:150px"></td>
+    <td><select data-chg="t-wing" data-id="${t.id}">${S.wings.map(w => `<option value="${w.id}" ${(t.wings || [])[0] === w.id ? 'selected' : ''}>${esc(w.name)}</option>`).join('')}</select></td>
+    <td>${esc((cts[t.id] || []).join(', ') || '—')}</td><td>${st.tl[t.id] || 0}</td>
+    <td><input type="number" min="0" max="20" value="${t.maxDay || ''}" placeholder="—" data-chg="t-max" data-id="${t.id}"></td>
+    <td style="text-align:center"><input type="checkbox" ${t.noSub ? 'checked' : ''} data-chg="t-nosub" data-id="${t.id}"></td>
+    <td class="nowrap"><span class="pill gold">🔒 ${teacherLockCount(t.id)}</span> <button class="btn sm" data-act="t-lock" data-id="${t.id}">Lock sab</button> <button class="btn sm" data-act="t-unlock" data-id="${t.id}">Unlock</button></td>
+    <td class="nowrap"><button class="btn sm" data-act="t-block" data-id="${t.id}">Unavailable slots${Object.keys(t.blocked || {}).length ? ' (' + Object.keys(t.blocked).length + ')' : ''}</button> <button class="btn sm danger" data-act="t-del" data-id="${t.id}">Hatao</button></td></tr>`).join('')}
+  </tbody></table></div>`;
+}
+function openBlock(tid) {
+  const t = tById(tid);
+  openModal({
+    wide: true, html: () => `<h3>${esc(t.name)} — jis time available nahi</h3><p class="hint">Jo slots lal (✕) honge, usme ye teacher ko period nahi diya jayega.</p>
+    ${S.days.map(d => `<div style="margin-bottom:8px"><b>${esc(dayLabel(d))}</b><div class="chips" style="margin-top:4px">${TT.teachingPeriods(S).map(p => `<span class="chip ${t.blocked && t.blocked[d + '|' + p.id] ? 'off' : ''}" data-act="blk" data-k="${esc(d + '|' + p.id)}">${esc(periodLabel(p))}${t.blocked && t.blocked[d + '|' + p.id] ? ' ✕' : ''}</span>`).join('')}</div></div>`).join('')}
+    <div class="bar"><span class="sp"></span><button class="btn pri" data-act="mclose">Done</button></div>`, tid
+  });
+}
+
+/* ===== ARRANGEMENT ===== */
+function arrPlan() {
+  const a = U.arr; const absentIds = Object.keys(a.absent); if (!absentIds.length) return null;
+  const stp = Object.assign({}, S, { subLog: S.subLog.filter(e => !(e.date === a.date && absentIds.includes(e.absent))) });
+  const absent = absentIds.map(id => ({ teacher: id, periods: S.periods.filter(p => !p.brk && !(a.absent[id].ex || []).includes(p.id)).map(p => p.id) }));
+  return TT.planArrangement(stp, a.date, absent, a.manual, a.dayOv || undefined);
+}
+const TIERL = ['Is class ko padhate hain', 'Isi level ke dusre section ko padhate hain', 'Same subject (isi wing me)', 'Isi wing ke teacher', 'Dusri wing ke teacher'];
+function arrRows(plan) {
+  const rows = [], none = [];
+  for (const it of plan.items) { const pk = it.pick; const cls = it.classes.map(c => (cById(c) || { name: c }).name).join(' + ');
+    if (!pk) none.push({ p: it.pid, cls, subject: it.subject, abs: tName(it.absent) });
+    else rows.push({ sub: tName(pk.teacher), p: it.pid, cls, subject: it.subject, abs: tName(it.absent), merge: pk.type === 'merge' ? pk.into : null }); }
+  const po = id => S.periods.findIndex(p => p.id === id);
+  rows.sort((x, y) => x.sub.localeCompare(y.sub) || po(x.p) - po(y.p)); none.sort((x, y) => po(x.p) - po(y.p));
+  return { rows, none };
+}
+function arrText(plan) {
+  const { rows, none } = arrRows(plan); const lines = [`*Arrangement — ${U.arr.date}*`, ''];
+  const by = {}; rows.forEach(r => (by[r.sub] = by[r.sub] || []).push(r));
+  for (const n of Object.keys(by)) lines.push(`*${n}* — ` + by[n].map(r => `P${r.p} ${r.cls}${r.merge ? ' (' + r.merge + ' ke saath)' : ''} (${r.abs} ki jagah)`).join(', '));
+  if (none.length) { lines.push('', '*Koi teacher nahi mila:*'); none.forEach(r => lines.push(`P${r.p} ${r.cls} (${r.abs})`)); }
+  return lines.join('\n');
+}
+function arrSheet(plan) {
+  const { rows, none } = arrRows(plan); const by = {}; rows.forEach(r => (by[r.sub] = by[r.sub] || []).push(r)); const names = Object.keys(by).sort((x, y) => x.localeCompare(y));
+  const dt = new Date(U.arr.date + 'T00:00:00'); const wd = dt.toLocaleDateString('en-GB', { weekday: 'long' }); const ds = dt.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+  let last = '', body = '';
+  for (const n of names) { const L = n[0].toUpperCase(), first = L !== last; last = L; by[n].forEach((r, i) => { body += `<tr${first && i === 0 ? ' class="ft"' : ''}>${i === 0 ? `<td class="nm" rowspan="${by[n].length}"><span class="lt${first ? '' : ' g'}">${esc(L)}</span>${esc(n)}</td>` : ''}<td class="pe"><span class="pp">P${esc(r.p)}</span></td><td class="cl">${esc(r.cls)}</td><td>${esc(r.subject)}</td><td>${esc(r.abs)}${r.merge ? `<br><i style="font-size:9px">${esc(r.merge)} ke saath</i>` : ''}</td><td class="sg"></td></tr>`; }); }
+  const noneHtml = none.length ? `<div class="abs" style="margin-top:8px"><b>Koi teacher nahi mila:</b> ${none.map(r => `P${esc(r.p)} ${esc(r.cls)} (${esc(r.abs)})`).join(' · ')}</div>` : '';
+  return `<div class="asheet-wrap"><div class="asheet"><div class="ah"><div><h1>${esc(S.school)}</h1><div class="as">Teacher Arrangement · ${esc(wd)}</div></div><div class="adt">${esc(ds)}</div></div>
+  <div class="abs"><b>Absent:</b> ${Object.keys(U.arr.absent).map(t => esc(tName(t))).join(' · ')}</div>
+  <table><thead><tr><th>Arrangement (Teacher)</th><th style="text-align:center">Period</th><th>Class</th><th>Subject</th><th>In place of</th><th>Sign</th></tr></thead><tbody>${body}</tbody></table>${noneHtml}
+  <div class="aft">Principal / Time Table In-charge: ____________________</div></div></div>`;
+}
+function viewArr() {
+  const a = U.arr; const ts = S.teachers.slice().sort((a, b) => a.name.localeCompare(b.name));
+  const day = a.dayOv || TT.dayForDate(S, a.date); const plan = arrPlan();
+  const q = (a.q || '').toLowerCase(); const absIds = Object.keys(a.absent);
+  const cnt = TT.subCounts(S, a.date); const month = a.date.slice(0, 7);
+  const mrows = Object.entries(cnt.month).sort((x, y) => y[1] - x[1]);
+  const dayLog = S.subLog.filter(e => e.date === a.date);
+  return `<h2>Teacher absent? Arrangement lagayein</h2><p class="hint">Absent teacher chunein. Software har period ke liye sabse sahi teacher suggest karta hai: pehle wo jo usi class ko padhate hain aur us time free hain, phir same level/subject. Jinke arrangement is mahine kam hue hain unhe pehle mauka milta hai. Har period ka teacher aap badal bhi sakte hain.</p>
+  <div class="card"><div class="row"><label class="f"><span>Tareekh</span><input type="date" id="ar-date" value="${a.date}"></label>
+    ${S.days.length > 1 || !TT.dayForDate(S, a.date) ? `<label class="f"><span>Kis din ka time table</span><select id="ar-day">${!TT.dayForDate(S, a.date) ? '<option value="">— chunein —</option>' : ''}${S.days.map(d => `<option ${d === day ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select></label>` : ''}
+    <label class="f" style="flex:1"><span>Teacher dhoondhein</span><input type="search" id="ar-q" value="${esc(a.q || '')}" placeholder="naam likhein"></label></div>
+    <div class="muted" style="margin-bottom:6px">Absent teacher (click karein):</div>
+    <div class="chips">${ts.filter(t => !q || t.name.toLowerCase().includes(q) || a.absent[t.id]).map(t => `<span class="chip ${a.absent[t.id] ? 'on' : ''}" data-act="ar-abs" data-id="${t.id}">${esc(t.name)}</span>`).join('')}</div>
+    ${absIds.length && day ? `<div style="margin-top:12px">${absIds.map(id => { const ex = a.absent[id].ex || []; return `<div style="margin-bottom:6px"><b>${esc(tName(id))}</b> <span class="muted">— jis period me absent (band karne par chhut jayega):</span> <span class="chips" style="display:inline-flex">${TT.teachingPeriods(S).map(p => { const has = TT.lessonsOf(S).some(l => l.day === day && l.pid === p.id && (rById(l.req) || {}).teacher === id); return `<span class="chip ${!has ? 'dim' : ex.includes(p.id) ? 'off' : 'on'}" ${has ? `data-act="ar-per" data-id="${id}" data-p="${p.id}"` : ''}>${esc(periodLabel(p))}</span>`; }).join('')}</span></div>`; }).join('')}</div>` : ''}
+  </div>
+  ${!day ? `<div class="msg warn">Is tareekh par school ka time table nahi hai (Sunday?). Upar “Kis din ka time table” chunein.</div>` : ''}
+  ${plan && plan.items.length ? `<div class="bar"><h3 style="margin:0">Arrangement list — ${esc(dayLabel(plan.day))}, ${esc(a.date)}</h3><span class="sp"></span><button class="btn" data-act="ar-reset">Auto dobara</button><button class="btn pri" data-act="ar-save">💾 Save (record me daalein)</button></div>
+  <div class="tbl-sc"><table class="list"><thead><tr><th>Period</th><th>Class</th><th>Subject</th><th>Absent</th><th>Arrangement</th></tr></thead><tbody>
+  ${plan.items.map(it => { const pl = S.periods.find(p => p.id === it.pid); const pk = it.pick; const val = !pk ? 'none' : pk.type === 'merge' ? 'merge:' + pk.into : 'sub:' + pk.teacher;
+    const groups = [0, 1, 2, 3, 4].map(tier => { const L = it.options.filter(o => o.tier === tier); return L.length ? `<optgroup label="${TIERL[tier]}">${L.map(o => `<option value="sub:${o.teacher}" ${val === 'sub:' + o.teacher ? 'selected' : ''}>${esc(tName(o.teacher))} — ${esc(o.reasons.slice(1).join(', ') || o.reasons[0])}</option>`).join('')}</optgroup>` : ''; }).join('');
+    const mg = it.merges.length ? `<optgroup label="Kisi section ke saath mila dein">${it.merges.map(m => `<option value="merge:${m.into}" ${val === 'merge:' + m.into ? 'selected' : ''}>${esc(m.into)} ke saath (${esc(tName(m.teacher))}, ${esc(m.subject)})</option>`).join('')}</optgroup>` : '';
+    return `<tr><td class="nowrap"><b>${esc(periodLabel(pl))}</b></td><td>${esc(it.classes.map(c => (cById(c) || { name: c }).name).join(' + '))}</td><td>${esc(it.subject)}</td><td>${esc(tName(it.absent))}</td>
+      <td><select class="sel-wide" data-chg="ar-pick" data-id="${esc(it.id)}"><option value="none" ${val === 'none' ? 'selected' : ''}>— Koi nahi / self study —</option>${groups}${mg}</select>${pk && pk.type === 'sub' ? `<div class="muted" style="font-size:11px">${esc((it.options.find(o => o.teacher === pk.teacher) || { reasons: [] }).reasons.join(' · '))}</div>` : ''}${!it.options.length && !it.merges.length ? '<div class="warnline">Koi free teacher nahi mila</div>' : ''}</td></tr>`; }).join('')}
+  </tbody></table></div>
+  <div class="bar" style="margin-top:14px"><h3 style="margin:0">Arrangement sheet (A4 portrait)</h3><span class="sp"></span>${IN_FRAME ? '<span class="muted">PDF ke liye offline .html file kholein</span>' : '<button class="btn pri" data-act="print-arr">⬇ PDF download / Print</button>'}</div>
+  ${arrSheet(plan)}
+  <div class="card noprint" style="margin-top:12px"><h3>WhatsApp ke liye text</h3><textarea id="ar-txt" rows="${Math.min(14, plan.items.length + 4)}" readonly>${esc(arrText(plan))}</textarea><div class="bar" style="margin:8px 0 0"><button class="btn" data-act="ar-copy">Copy</button></div></div>`
+      : absIds.length && day ? `<div class="msg">Chune hue teacher ke us din koi period nahi hain.</div>` : ''}
+  <div class="grid2" style="margin-top:14px"><div class="card"><h3>${esc(a.date)} ko save hui arrangement</h3>${dayLog.length ? `<table class="list"><tbody>${dayLog.map(e => `<tr><td>${esc(periodLabel(S.periods.find(p => p.id === e.pid) || { label: e.pid }))}</td><td>${esc(e.classes.join('+'))}</td><td>${esc(tName(e.absent))} → <b>${esc(e.sub ? tName(e.sub) : '—')}</b>${e.type === 'merge' ? ' (mila diya)' : ''}</td></tr>`).join('')}</tbody></table><div class="bar" style="margin:8px 0 0"><button class="btn sm danger" data-act="ar-clear">Is din ka record hatao</button></div>` : '<span class="muted">Abhi koi nahi.</span>'}</div>
+  <div class="card"><h3>Is mahine (${esc(month)}) kis teacher ke kitne arrangement</h3>${mrows.length ? `<table class="list"><tbody>${mrows.map(([t, n]) => `<tr><td>${esc(tName(t))}</td><td style="width:50%"><div style="background:var(--accent);height:10px;border-radius:5px;width:${Math.min(100, n * 10)}%"></div></td><td><b>${n}</b></td></tr>`).join('')}</tbody></table>` : '<span class="muted">Is mahine abhi koi record nahi.</span>'}</div></div>`;
+}
+function saveArrangement() {
+  const plan = arrPlan(); if (!plan || !plan.items.length) return; const a = U.arr; const absentIds = Object.keys(a.absent);
+  mutate(() => {
+    S.subLog = S.subLog.filter(e => !(e.date === a.date && absentIds.includes(e.absent)));
+    for (const it of plan.items) S.subLog.push({ date: a.date, day: plan.day, pid: it.pid, classes: it.classes, subject: it.subject, absent: it.absent, sub: it.pick ? it.pick.teacher : null, type: it.pick ? it.pick.type : 'none', into: it.pick && it.pick.into || null });
+  }, 'Arrangement save ho gayi');
+}
+
+/* ===== REPORTS ===== */
+function viewReports() {
+  const v = TT.validate(S); const st = loadStats(); const ts = S.teachers.slice().sort((a, b) => a.name.localeCompare(b.name));
+  const lessons = TT.lessonsOf(S); const R = TT.reqMap(S);
+  const per = {}; for (const l of lessons) { const r = R.get(l.req); if (!r) continue; (per[r.teacher] = per[r.teacher] || {}); per[r.teacher][l.day] = (per[r.teacher][l.day] || 0) + 1; }
+  const tp = TT.teachingPeriods(S);
+  U.freeD = U.freeD && S.days.includes(U.freeD) ? U.freeD : S.days[0]; U.freeP = U.freeP && tp.some(p => p.id === U.freeP) ? U.freeP : tp[0].id;
+  const free = TT.freeTeachers(S, U.freeD, U.freeP);
+  return `<h2>Reports aur check</h2>
+  <div class="card"><h3>Time table check ${v.length ? '<span class="pill bad">' + v.length + ' dikkat</span>' : '<span class="pill ok">sab theek</span>'}</h3>${v.length ? `<ul style="margin:0;padding-left:18px;max-height:260px;overflow:auto">${v.slice(0, 80).map(i => `<li>${esc(i.msg)}</li>`).join('')}</ul>` : '<span class="muted">Koi clash, locked-slot ya baaki period nahi.</span>'}</div>
+  <div class="grid2"><div class="card"><h3>Free teacher dhoondhein</h3><div class="row">${S.days.length > 1 ? `<label class="f"><span>Din</span><select id="fr-d">${S.days.map(d => `<option ${d === U.freeD ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select></label>` : ''}
+    <label class="f"><span>Period</span><select id="fr-p">${tp.map(p => `<option value="${p.id}" ${p.id === U.freeP ? 'selected' : ''}>${esc(periodLabel(p))}</option>`).join('')}</select></label></div>
+    <div class="chips">${free.length ? free.map(t => `<span class="chip">${esc(t.name)}</span>`).join('') : '<span class="muted">Is period me koi teacher free nahi.</span>'}</div></div>
+  <div class="card"><h3>Export</h3><div class="bar" style="margin:0"><button class="btn" data-act="exp-master">Time table CSV (sab classes)</button><button class="btn" data-act="exp-teacher">Teacher-wise CSV</button><button class="btn" data-act="exp-log">Arrangement record CSV</button>${IN_FRAME ? '' : '<button class="btn" data-act="print">🖨 Print</button>'}</div></div></div>
+  <div class="card"><h3>Teacher load</h3><div class="tbl-sc"><table class="list"><thead><tr><th>Teacher</th>${S.days.map(d => `<th>${esc(d)} periods</th>`).join('')}<th>Free (per din)</th><th>Max/din</th></tr></thead><tbody>
+  ${ts.map(t => { const row = per[t.id] || {}; return `<tr><td>${esc(t.name)}</td>${S.days.map(d => `<td>${row[d] || 0}</td>`).join('')}<td>${tp.length - (row[S.days[0]] || 0)}</td><td>${t.maxDay || '—'}</td></tr>`; }).join('')}</tbody></table></div></div>`;
+}
+
+/* ===== SETTINGS ===== */
+function viewSettings() {
+  const cl = sortedClasses(); const ts = S.teachers.slice().sort((a, b) => a.name.localeCompare(b.name));
+  return `<h2>Settings</h2>
+  <div class="grid2"><div class="card"><h3>School</h3><div class="row"><label class="f" style="flex:1"><span>Naam</span><input type="text" id="s-school" value="${esc(S.school)}"></label></div>
+    <div class="row"><label class="f"><span>Time table type</span><select id="s-days"><option value="daily" ${S.days.length === 1 ? 'selected' : ''}>Roz ek jaisa (Daily)</option><option value="week" ${S.days.length > 1 ? 'selected' : ''}>Mon–Sat alag alag</option></select></label>
+    <label class="f"><span>Ek din me arrangement (max)</span><input type="number" id="s-maxsub" min="1" max="12" value="${S.settings.maxSubsPerDay}"></label>
+    <label class="f"><span>Lagatar periods (max, 0 = no limit)</span><input type="number" id="s-consec" min="0" max="12" value="${S.settings.maxConsec || 0}"></label></div></div>
+  <div class="card"><h3>Backup / data</h3><p class="hint">Data sirf is browser me save hota hai${U.saveOk ? '' : ' (abhi auto-save band hai!)'}. Roz ya badlav ke baad backup le lein.</p>
+    <div class="bar" style="margin:0"><button class="btn pri" data-act="bk-save">Backup (JSON)</button><label class="btn">Restore<input type="file" id="bk-file" accept=".json" hidden></label><button class="btn danger" data-act="reset">Sample data par wapas</button></div></div></div>
+  <div class="card"><h3>Periods</h3><p class="hint">Lunch/break ko “break” mark karein. Period ka label aur time badal sakte hain.</p>
+    <table class="list"><thead><tr><th>Label</th><th>Time</th><th>Break?</th><th>Copy of</th><th></th></tr></thead><tbody>
+    ${S.periods.map((p, i) => `<tr><td><input type="text" value="${esc(p.label)}" data-chg="p-label" data-i="${i}" style="width:90px"></td><td><input type="text" value="${esc(p.time || '')}" placeholder="07:30" data-chg="p-time" data-i="${i}" style="width:90px"></td><td><input type="checkbox" ${p.brk ? 'checked' : ''} data-chg="p-brk" data-i="${i}"></td><td><select data-chg="p-mir" data-i="${i}"><option value="">—</option>${S.periods.filter(q => !q.brk && q.id !== p.id && !(S.mirrors && S.mirrors[q.id])).map(q => `<option value="${q.id}" ${(S.mirrors || {})[p.id] === q.id ? 'selected' : ''}>P${esc(q.label)} ki copy</option>`).join('')}</select></td><td><button class="btn sm danger" data-act="p-del" data-i="${i}">Hatao</button></td></tr>`).join('')}</tbody></table>
+    <div class="bar" style="margin:8px 0 0"><button class="btn" data-act="p-add">+ Period add</button></div></div>
+  <div class="card"><h3>Classes</h3><div class="tbl-sc" style="max-height:340px"><table class="list"><thead><tr><th>Class</th><th>Wing</th><th>Class teacher</th><th></th></tr></thead><tbody>
+    ${cl.map(c => `<tr><td>${esc(c.name)}</td><td><select data-chg="c-wing" data-id="${c.id}">${S.wings.map(w => `<option value="${w.id}" ${w.id === c.wing ? 'selected' : ''}>${esc(w.name)}</option>`).join('')}</select></td>
+    <td><select data-chg="c-ct" data-id="${c.id}"><option value="">—</option>${ts.map(t => `<option value="${t.id}" ${t.id === c.classTeacher ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></td><td><button class="btn sm danger" data-act="c-del" data-id="${c.id}">Hatao</button></td></tr>`).join('')}</tbody></table></div>
+    <div class="row" style="margin-top:10px"><label class="f"><span>Nayi class ka naam</span><input type="text" id="nc-name" placeholder="jaise: VI A1"></label><label class="f"><span>Wing</span><select id="nc-wing">${S.wings.map(w => `<option value="${w.id}">${esc(w.name)}</option>`).join('')}</select></label><button class="btn pri" data-act="c-add">Add class</button></div></div>
+  <div class="card"><h3>Junior / Sr. Secondary wing ka data import (CSV)</h3><p class="hint">Excel me columns rakhein: <span class="kbd">Day, Period, Class, Teacher, Subject</span> (Day khali ho to pehla din). Wing chunein, CSV paste karein ya file chunein. Jo classes CSV me hongi unka purana data replace hoga. Naye teacher/class apne aap ban jayenge.</p>
+    <div class="row"><label class="f"><span>Wing</span><select id="im-wing">${S.wings.map(w => `<option value="${w.id}">${esc(w.name)}</option>`).join('')}</select></label><label class="btn">CSV file chunein<input type="file" id="im-file" accept=".csv,.txt" hidden></label><button class="btn" data-act="im-tpl">Template dekhein</button></div>
+    <textarea id="im-text" rows="5" placeholder="Day,Period,Class,Teacher,Subject&#10;Daily,1,VI A1,Rahul Sir,Maths"></textarea><div class="bar" style="margin:8px 0 0"><button class="btn pri" data-act="im-go">Import karo</button></div></div>${versionsCard()}${logCard()}`;
+}
+function parseCSV(t) {
+  const rows = []; let row = [], f = '', q = false;
+  for (let i = 0; i < t.length; i++) { const c = t[i];
+    if (q) { if (c === '"') { if (t[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true; else if (c === ',' || c === '\t') { row.push(f); f = ''; } else if (c === '\n' || c === '\r') { if (c === '\r' && t[i + 1] === '\n') i++; row.push(f); rows.push(row); row = []; f = ''; } else f += c; }
+  if (f || row.length) { row.push(f); rows.push(row); } return rows.filter(r => r.some(x => x.trim()));
+}
+function toCSV(rows) { return rows.map(r => r.map(x => { x = String(x ?? ''); return /[",\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; }).join(',')).join('\r\n'); }
+function importCSV(text, wing) {
+  const rows = parseCSV(text); if (rows.length < 2) throw new Error('CSV me data nahi mila');
+  const hd = rows[0].map(x => x.trim().toLowerCase()); const ix = n => hd.indexOf(n);
+  const iD = ix('day'), iP = ix('period'), iC = ix('class'), iT = ix('teacher'), iS = ix('subject');
+  if (iP < 0 || iC < 0 || iT < 0 || iS < 0) throw new Error('Columns chahiye: Day, Period, Class, Teacher, Subject');
+  const ROM = { I: 1, II: 2, III: 3, IV: 4, V: 5, VI: 6, VII: 7, VIII: 8, IX: 9, X: 10, XI: 11, XII: 12 };
+  const data = rows.slice(1).map(r => ({ d: (iD >= 0 ? r[iD] : '').trim() || S.days[0], p: (r[iP] || '').trim(), c: (r[iC] || '').trim().replace(/\s+/g, ' '), t: (r[iT] || '').trim(), s: (r[iS] || '').trim() })).filter(x => x.p && x.c && x.t);
+  const classesIn = [...new Set(data.map(x => x.c))]; let newC = 0, newT = 0;
+  const cIds = {}; for (const n of classesIn) { let c = S.classes.find(x => x.name.toLowerCase() === n.toLowerCase()); if (!c) { const m = n.match(/^([IVX]+|\d+)\s*[- ]?\s*[A-Za-z]*\s*(\d*)/); const g = m ? (ROM[m[1].toUpperCase()] || +m[1] || 0) : 0; c = { id: uniq(slug(n), S.classes), name: n, wing, grade: g, sec: +(m && m[2]) || 0, classTeacher: null }; S.classes.push(c); newC++; } cIds[n] = c.id; }
+  const inSet = new Set(Object.values(cIds));
+  for (const k of Object.keys(S.grid)) if (inSet.has(k.split('|')[2])) delete S.grid[k];
+  S.reqs = S.reqs.filter(r => !r.classes.some(c => inSet.has(c)));
+  const tIds = {}; const tid = n => { const key = n.toLowerCase(); if (tIds[key]) return tIds[key]; let t = S.teachers.find(x => x.name.toLowerCase() === key); if (!t) { t = { id: uniq(slug(n), S.teachers), name: n, wings: [wing], maxDay: null, blocked: {}, noSub: false }; S.teachers.push(t); newT++; } return tIds[key] = t.id; };
+  const pid = p => { let x = S.periods.find(q => q.id === p || q.label.toLowerCase() === p.toLowerCase()); if (!x) { x = { id: p, label: p, time: '', brk: false }; S.periods.push(x); } return x.id; };
+  const groups = new Map();
+  for (const x of data) { let d = S.days.find(y => y.toLowerCase().slice(0, 3) === x.d.toLowerCase().slice(0, 3)) || S.days[0]; const k = d + '|' + pid(x.p) + '|' + tid(x.t) + '|' + x.s; if (!groups.has(k)) groups.set(k, { d, p: pid(x.p), t: tid(x.t), s: x.s || 'Period', cs: [] }); groups.get(k).cs.push(cIds[x.c]); }
+  let nReq = 0;
+  for (const g of groups.values()) { const cs = [...new Set(g.cs)].sort(); let r = S.reqs.find(q => q.teacher === g.t && q.subject === g.s && q.classes.join() === cs.join()); if (!r) { r = { id: 'r' + (S.nextReq++), classes: cs, subject: g.s, teacher: g.t, n: 0 }; S.reqs.push(r); nReq++; } r.n++; for (const c of cs) S.grid[ck(g.d, g.p, c)] = { req: r.id }; if (!S.subjects.includes(g.s)) S.subjects.push(g.s); }
+  return `${classesIn.length} classes (${newC} nayi), ${newT} naye teacher, ${groups.size} periods import hue`;
+}
+function convertDays(mode) {
+  if (mode === 'week' && S.days.length === 1) {
+    const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']; const g = {}; for (const k in S.grid) { const [, p, c] = k.split('|'); for (const d of days) g[ck(d, p, c)] = clone(S.grid[k]); }
+    S.grid = g; for (const r of S.reqs) r.n *= 6; for (const t of S.teachers) { const b = {}; for (const k in (t.blocked || {})) { const [, p] = k.split('|'); for (const d of days) b[d + '|' + p] = true; } t.blocked = b; } S.days = days;
+  } else if (mode === 'daily' && S.days.length > 1) {
+    const n = S.days.length, d0 = S.days[0]; const g = {}; for (const k in S.grid) { const [d, p, c] = k.split('|'); if (d === d0) g[ck('Daily', p, c)] = S.grid[k]; } S.grid = g; for (const r of S.reqs) r.n = Math.max(1, Math.ceil(r.n / n));
+    for (const t of S.teachers) { const b = {}; for (const k in (t.blocked || {})) { const [d, p] = k.split('|'); if (d === d0) b['Daily|' + p] = true; } t.blocked = b; } S.days = ['Daily'];
+  }
+  U.day = S.days[0]; U.gen = null;
+}
+
+/* ===== RENDER + EVENTS ===== */
+const TABS = [['tt', 'Time Table'], ['req', 'Kaun kya padhata hai'], ['teachers', 'Teachers'], ['arr', 'Arrangement (absent)'], ['reports', 'Reports'], ['import', 'Import (Word/Excel)'], ['print', 'Print'], ['settings', 'Settings']];
+function render() {
+  ensureDay();
+  $('#school').textContent = S.school;
+  $('#tabs').innerHTML = TABS.map(([k, l]) => `<button role="tab" aria-selected="${U.tab === k}" data-act="tab" data-id="${k}">${l}</button>`).join('');
+  $('#undo').disabled = !undoStack.length;
+  $('#saveflag').innerHTML = U.saveOk ? '' : '<div class="msg warn" style="margin:0 0 10px">Is browser me auto-save nahi ho raha. Settings → Backup (JSON) se data save karte rahein.</div>';
+  if (S.lastBackup && Date.now() - S.lastBackup > 7 * 864e5) $('#saveflag').innerHTML += `<div class="msg warn" style="margin:0 0 10px">Aakhri backup ${Math.floor((Date.now() - S.lastBackup) / 864e5)} din pehle liya tha. <button class="btn sm" data-act="tab" data-id="settings">Settings me backup lein</button></div>`;
+  const f = { tt: viewTT, req: viewReq, teachers: viewTeachersTab, arr: viewArr, reports: viewReports, import: viewImport, print: viewPrint, settings: viewSettings }[U.tab];
+  const sc = window.scrollY; $('#view').innerHTML = f(); window.scrollTo(0, sc);
+  $('#subjlist').innerHTML = S.subjects.map(s => `<option value="${esc(s)}">`).join('');
+  renderModal();
+}
+function runGen(mode) {
+  const stick = $('#g-stick') && $('#g-stick').checked; U.stick = stick;
+  const btn = document.activeElement; toast('Time table ban raha hai…');
+  setTimeout(() => {
+    const st = clone(S); const r = TT.generate(st, { mode, stick: stick ? 50 : 0, timeMs: 3500 });
+    snap(); r.moved = diffCount(S.grid, r.grid); S.changes = S.changes || []; S.changes.push({ at: Date.now(), msg: (mode === 'fresh' ? 'Naya time table banaya' : 'Baaki periods bhare') + ` (${r.moved} periods badle)` }); S.grid = r.grid; save(); U.gen = r; render(); toast(r.unplaced.length ? 'Kuch periods nahi lage' : 'Time table taiyaar ✓');
+  }, 30);
+}
+const app = document;
+app.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]'); if (!el) return; const a = el.dataset.act, id = el.dataset.id;
+  if (EXT.click[a]) { EXT.click[a](el, e); return; }
+  if (a === 'ovclose') { if (e.target === el) closeModal(); return; }
+  switch (a) {
+    case 'tab': U.tab = id; render(); window.scrollTo(0, 0); break;
+    case 'mclose': closeModal(); break;
+    case 'mok': { const m = U.modal; closeModal(); if (m && m.ok) m.ok(); break; }
+    case 'cell': openCell(el.dataset.d, el.dataset.p, el.dataset.c); break;
+    case 'hlt': U.hlT = U.hlT === id ? null : id; render(); break;
+    case 'gen-fresh': runGen('fresh'); break;
+    case 'gen-fill': runGen('fill'); break;
+    case 'lock-all': mutate(() => { for (const k in S.grid) S.grid[k].lock = true; }, 'Sab periods lock ho gaye'); break;
+    case 'unlock-all': mutate(() => { for (const k in S.grid) delete S.grid[k].lock; }, 'Sab unlock'); break;
+    case 'req-add': openAddReq(); break;
+    case 'ra-c': { const M = U.modal.M; const i = M.classes.indexOf(id); if (i < 0) M.classes.push(id); else M.classes.splice(i, 1); renderModal(); break; }
+    case 'req-del': askConfirm('Ye requirement hata dein? Time table se uske periods bhi hat jayenge.', () => mutate(() => { S.reqs = S.reqs.filter(r => r.id !== id); for (const k of Object.keys(S.grid)) if (S.grid[k].req === id) delete S.grid[k]; }, 'Hata diya')); break;
+    case 't-add': { const n = ($('#nt-name').value || '').trim(); if (!n) return toast('Naam likhein'); mutate(() => S.teachers.push({ id: uniq(slug(n), S.teachers), name: n, wings: [$('#nt-wing').value], maxDay: null, blocked: {}, noSub: false }), n + ' add ho gaye'); break; }
+    case 't-lock': case 't-unlock': mutate(() => { for (const k in S.grid) { const r = rById(S.grid[k].req); if (r && r.teacher === id) { if (a === 't-lock') S.grid[k].lock = true; else delete S.grid[k].lock; } } }, a === 't-lock' ? 'Is teacher ke sab periods lock' : 'Unlock ho gaye'); break;
+    case 't-block': openBlock(id); break;
+    case 'blk': { const t = tById(U.modal.tid); t.blocked = t.blocked || {}; const k = el.dataset.k; if (t.blocked[k]) delete t.blocked[k]; else t.blocked[k] = true; save(); renderModal(); render(); break; }
+    case 't-del': { const n = S.reqs.filter(r => r.teacher === id).length; if (n) return toast('Pehle iske periods hand-over karein (' + n + ' requirements baaki)'); askConfirm('Teacher hata dein?', () => mutate(() => { S.teachers = S.teachers.filter(t => t.id !== id); for (const c of S.classes) if (c.classTeacher === id) c.classTeacher = null; }, 'Hata diya')); break; }
+    case 'h-tog': if (U.handSel.has(id)) U.handSel.delete(id); else U.handSel.add(id); render(); break;
+    case 'h-all': U.handSel = new Set(S.reqs.filter(r => r.teacher === U.handFrom).map(r => r.id)); render(); break;
+    case 'h-go': {
+      const ids = [...U.handSel]; if (!ids.length) return toast('Kuch chunein');
+      snap(); const res = TT.reassign(S, ids, U.handTo);
+      const before = S.grid; const r = TT.generate(clone(S), { mode: 'fill', stick: 50, timeMs: 3000 }); S.grid = r.grid; r.moved = diffCount(before, r.grid) - 0; U.gen = r; U.handSel = null; S.changes.push({ at: Date.now(), msg: `Hand-over: ${tName(U.handFrom)} → ${tName(U.handTo)} (${ids.length} requirements, ${r.moved} periods badle)` }); U.tab = 'tt'; save(); render();
+      toast(`Hand-over ho gaya. ${res.cleared} clash wale periods dobara adjust hue`); break;
+    }
+    case 'ar-abs': { if (U.arr.absent[id]) delete U.arr.absent[id]; else U.arr.absent[id] = { ex: [] }; U.arr.manual = {}; render(); break; }
+    case 'ar-per': { const ex = U.arr.absent[id].ex; const i = ex.indexOf(el.dataset.p); if (i < 0) ex.push(el.dataset.p); else ex.splice(i, 1); U.arr.manual = {}; render(); break; }
+    case 'ar-reset': U.arr.manual = {}; render(); break;
+    case 'ar-save': saveArrangement(); break;
+    case 'ar-clear': mutate(() => { S.subLog = S.subLog.filter(e => e.date !== U.arr.date); }, 'Record hata diya'); break;
+    case 'ar-copy': copyText($('#ar-txt').value, $('#ar-txt')); break;
+    case 'print': window.print(); break;
+    case 'print-arr': { document.body.classList.add('pa'); const sty = document.createElement('style'); sty.textContent = '@page{size:A4 portrait;margin:12mm 11mm 14mm}'; document.head.appendChild(sty); const off = () => { document.body.classList.remove('pa'); sty.remove(); window.removeEventListener('afterprint', off); }; window.addEventListener('afterprint', off); window.print(); break; }
+    case 'copyexp': copyText($('#exptxt').value, $('#exptxt')); break;
+    case 'exp-master': { const cls = sortedClasses(); const rows = [['Day', 'Period', ...cls.map(c => c.name)]]; for (const d of S.days) for (const p of S.periods) rows.push([d, periodLabel(p), ...cls.map(c => { if (p.brk) return p.label; const g = S.grid[ck(d, p.id, c.id)]; const r = g && rById(g.req); return r ? r.subject + ' - ' + tName(r.teacher) : ''; })]); exportText('timetable-classes.csv', toCSV(rows), 'text/csv'); break; }
+    case 'exp-teacher': { const rows = [['Day', 'Period', ...S.teachers.map(t => t.name)]]; for (const d of S.days) for (const p of S.periods) rows.push([d, periodLabel(p), ...S.teachers.map(t => { if (p.brk) return p.label; const i = teacherSlotInfo(t.id, d, p.id); return i.length ? i.map(x => x.r.classes.join('+')).join('/') + ' ' + i[0].r.subject : ''; })]); exportText('timetable-teachers.csv', toCSV(rows), 'text/csv'); break; }
+    case 'exp-log': exportText('arrangement-record.csv', toCSV([['Date', 'Period', 'Class', 'Subject', 'Absent', 'Arranged', 'Type'], ...S.subLog.map(e => [e.date, e.pid, e.classes.join('+'), e.subject, tName(e.absent), e.sub ? tName(e.sub) : '', e.type])]), 'text/csv'); break;
+    case 'bk-save': S.lastBackup = Date.now(); save(); exportText('rsga-timetable-backup.json', JSON.stringify(S), 'application/json'); break;
+    case 'reset': askConfirm('Saara data sample (aapka diya hua Class 1-5 time table) par wapas chala jayega.', () => mutate(() => { S = clone(SEED); U.gen = null; }, 'Reset ho gaya')); break;
+    case 'p-add': mutate(() => { const n = S.periods.length; S.periods.push({ id: String(Date.now() % 100000), label: String(n), time: '', brk: false }); }); break;
+    case 'p-del': askConfirm('Ye period hata dein? Isme lage cells bhi hat jayenge.', () => mutate(() => { const p = S.periods[+el.dataset.i]; S.periods.splice(+el.dataset.i, 1); for (const k of Object.keys(S.grid)) if (k.split('|')[1] === p.id) delete S.grid[k]; }, 'Hata diya')); break;
+    case 'c-add': { const n = ($('#nc-name').value || '').trim(); if (!n) return toast('Naam likhein'); const m = n.match(/^([IVX]+|\d+)\s*[- ]?\s*[A-Za-z]*\s*(\d*)/); const ROM = { I: 1, II: 2, III: 3, IV: 4, V: 5, VI: 6, VII: 7, VIII: 8, IX: 9, X: 10, XI: 11, XII: 12 }; mutate(() => S.classes.push({ id: uniq(slug(n), S.classes), name: n, wing: $('#nc-wing').value, grade: m ? (ROM[m[1].toUpperCase()] || +m[1] || 0) : 0, sec: +(m && m[2]) || 0, classTeacher: null }), n + ' add ho gayi'); break; }
+    case 'c-del': askConfirm('Class hata dein? Uske periods aur requirements bhi hat jayenge.', () => mutate(() => { S.classes = S.classes.filter(c => c.id !== id); for (const k of Object.keys(S.grid)) if (k.split('|')[2] === id) delete S.grid[k]; for (const r of S.reqs) r.classes = r.classes.filter(c => c !== id); S.reqs = S.reqs.filter(r => r.classes.length); }, 'Hata diya')); break;
+    case 'im-tpl': exportText('timetable-import-template.csv', 'Day,Period,Class,Teacher,Subject\r\nDaily,0,VI A1,Rahul Sir,Maths\r\nDaily,1,VI A1,Neha Mam,English\r\nDaily,1,VI A2,Neha Mam,English', 'text/csv'); break;
+    case 'im-go': { const t = $('#im-text').value; try { let msg; mutate(() => { msg = importCSV(t, $('#im-wing').value); }); toast(msg); } catch (err) { undoStack.pop(); toast(err.message); } break; }
+  }
+});
+app.addEventListener('change', e => {
+  const t = e.target, id = t.id, d = t.dataset;
+  if (EXT.change[id]) { EXT.change[id](t); return; }
+  if (d.chg && EXT.chg[d.chg]) { EXT.chg[d.chg](t, d); return; }
+  if (id === 'v-view') { U.view = t.value; U.single = ''; render(); }
+  else if (id === 'v-single') { U.single = t.value; render(); }
+  else if (id === 'v-wing') { U.wing = t.value; render(); }
+  else if (id === 'v-day') { U.day = t.value; render(); }
+  else if (id === 'g-stick') U.stick = t.checked;
+  else if (id === 'm-sel' && U.modal) { const M = U.modal.M; M.sel = t.value; renderModal(); }
+  else if (id === 'm-t') { U.modal.M.teacher = t.value; renderModal(); }
+  else if (id === 'm-s') { U.modal.M.subject = t.value; }
+  else if (id === 'm-lock') { U.modal.M.lock = t.checked; }
+  else if (id === 'ra-s') U.modal.M.subject = t.value; else if (id === 'ra-t') U.modal.M.teacher = t.value; else if (id === 'ra-n') U.modal.M.n = t.value;
+  else if (id === 'rq-c') { U.reqClass = t.value; render(); } else if (id === 'rq-t') { U.reqTeacher = t.value; render(); }
+  else if (id === 'h-from') { U.handFrom = t.value; U.handSel = null; render(); } else if (id === 'h-to') { U.handTo = t.value; }
+  else if (id === 'ar-date') { U.arr.date = t.value || U.arr.date; U.arr.manual = {}; U.arr.dayOv = null; render(); }
+  else if (id === 'ar-day') { U.arr.dayOv = t.value || null; U.arr.manual = {}; render(); }
+  else if (id === 'fr-d') { U.freeD = t.value; render(); } else if (id === 'fr-p') { U.freeP = t.value; render(); }
+  else if (id === 's-school') mutate(() => { S.school = t.value; });
+  else if (id === 's-days') { const mode = t.value; askConfirm(mode === 'week' ? 'Roz wala time table Mon–Sat sab dino me copy ho jayega (periods ×6).' : 'Sirf pehle din ka time table rakha jayega.', () => mutate(() => convertDays(mode), 'Time table type badal gaya')); t.value = S.days.length === 1 ? 'daily' : 'week'; }
+  else if (id === 's-maxsub') mutate(() => { S.settings.maxSubsPerDay = Math.max(1, +t.value || 4); }); else if (id === 's-consec') mutate(() => { S.settings.maxConsec = Math.max(0, +t.value || 0); });
+  else if (id === 'bk-file' || id === 'im-file') { const f = t.files[0]; if (!f) return; const rd = new FileReader(); rd.onload = () => { if (id === 'bk-file') { try { const j = JSON.parse(rd.result); if (!j.classes || !j.reqs) throw 0; snap(); S = j; save(); render(); toast('Backup restore ho gaya'); } catch (x) { toast('Ye valid backup file nahi hai'); } } else { $('#im-text').value = rd.result; } }; rd.readAsText(f); }
+  else if (d.chg) {
+    const i = d.id, v = t.type === 'checkbox' ? t.checked : t.value;
+    switch (d.chg) {
+      case 'rq-sub': mutate(() => { const r = rById(i); r.subject = v.trim() || r.subject; if (!S.subjects.includes(r.subject)) S.subjects.push(r.subject); }); break;
+      case 'rq-n': mutate(() => { rById(i).n = Math.max(0, +v || 0); }); break;
+      case 'rq-teacher': snap(); { const res = TT.reassign(S, [i], v); save(); render(); toast(res.cleared ? `${res.cleared} period clash hue aur hata diye. “Sirf khali bharo” chalayein.` : 'Teacher badal gaya'); } break;
+      case 't-name': mutate(() => { const x = v.trim(); if (x) tById(i).name = x; }); break;
+      case 't-wing': mutate(() => { tById(i).wings = [v]; }); break;
+      case 't-max': mutate(() => { tById(i).maxDay = +v || null; }); break;
+      case 't-nosub': mutate(() => { tById(i).noSub = !!v; }); break;
+      case 'c-wing': mutate(() => { cById(i).wing = v; }); break;
+      case 'c-ct': mutate(() => { cById(i).classTeacher = v || null; }); break;
+      case 'p-label': mutate(() => { S.periods[+d.i].label = v; }); break;
+      case 'p-time': mutate(() => { S.periods[+d.i].time = v; }); break;
+      case 'p-mir': mutate(() => { S.mirrors = S.mirrors || {}; if (v) S.mirrors[S.periods[+d.i].id] = v; else delete S.mirrors[S.periods[+d.i].id]; }, v ? 'Copy period set ho gaya' : 'Copy hata diya'); break;
+      case 'p-brk': mutate(() => { S.periods[+d.i].brk = !!v; }); break;
+      case 'ar-pick': { U.arr.manual[i] = v === 'none' ? 'none' : v.startsWith('merge:') ? (() => { const p = arrPlan(); const it = p.items.find(x => x.id === i); const m = it.merges.find(x => x.into === v.slice(6)); return m; })() : { type: 'sub', teacher: v.slice(4) }; render(); break; }
+    }
+  }
+});
+app.addEventListener('input', e => { const t = e.target; if (t.id === 'ar-q') { U.arr.q = t.value; const pos = t.selectionStart; render(); const n = $('#ar-q'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } } else if (t.id === 'm-s' && U.modal) U.modal.M.subject = t.value; else if (t.id === 'ra-s' && U.modal) U.modal.M.subject = t.value; else if (t.id === 'ra-n' && U.modal) U.modal.M.n = t.value; });
+document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('td.cell[tabindex]')) { e.preventDefault(); e.target.click(); return; } if (e.key === 'Escape' && U.modal) closeModal(); if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !/INPUT|TEXTAREA|SELECT/.test((e.target.tagName || ''))) { e.preventDefault(); undo(); } });
+$('#undo').addEventListener('click', undo);
+S = load();
+if (S.mirrors === undefined) { S.mirrors = (S.periods.some(p => p.id === '10') && S.periods.some(p => p.id === '11')) ? { '10': '0', '11': '1' } : {}; const base = {}; for (const k in S.grid) { const [, p] = k.split('|'); if (!S.mirrors[p]) { const q = S.grid[k].req; (base[q] = base[q] || new Set()).add(p); } } for (const r of S.reqs) if (base[r.id]) r.n = base[r.id].size; syncMirrors(); save(); }
+S.changes = S.changes || []; S.versions = S.versions || []; if (!S.lastBackup) S.lastBackup = Date.now(); if (!S.settings) S.settings = { maxSubsPerDay: 4, maxConsec: 0 }; render();
+
+</script>
+</body></html>
