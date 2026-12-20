@@ -12116,7 +12116,7 @@ ReactDOM.render(React.createElement(ErrorBoundary, null,
 })();
 if('serviceWorker' in navigator){
   window.addEventListener('load', ()=>{
-    navigator.serviceWorker.register('/sw.js?v=20261221', { updateViaCache: 'none' })
+    navigator.serviceWorker.register('/sw.js?v=20261221-v2', { updateViaCache: 'none' })
       .then(reg=>reg.update())
       .then(()=>console.log('✅ RSGA ERP service worker updated — network-first app refresh active'))
       .catch(e=>console.warn('Service worker registration failed:',e));
