@@ -6907,8 +6907,10 @@ function PreboardCardTab({ user, pbClasses, pbExams }) {
     const [includeOptional, setIncludeOptional] = useState(true);
     useEffect(() => { setIncludeOptional(DB.get(pbOptionalReportKey(sc, examId), true) !== false); }, [sc, examId]);
     const canSetOptionalReport = isIncharge(user) || isAdmin(user) || isPreboardIncharge(user);
-    useEffect(() => { const l = DB.get('sections', {})[sc] || []; if (!l.includes(ss))
-        setSs(l[0] || 'A1'); }, [sc]);
+    useEffect(() => {
+        const l = accessList === null ? (DB.get('sections', {})[sc] || []) : accessList.filter(x => x.class === sc).map(x => x.section);
+        if (!l.includes(ss)) setSs(l[0] || '');
+    }, [sc, accessList === null ? 'ALL' : accessList.map(x => `${x.class}:${x.section}`).join('|')]);
     useEffect(() => { if (!examsForCls.find(e => e.id === examId))
         setExamId(examsForCls[0]?.id || ''); }, [sc]);
     const subjects = pbClasses[sc]?.subjects || [];
