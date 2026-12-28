@@ -6381,11 +6381,25 @@ function PreboardEntry({ user, pbClasses, pbExams }) {
         setSv(false);
         cellTimers.current[timerKey] = setTimeout(() => {
             DB.set(key, { ...DB.get(key, {}), [sid]: stored });
-            setPbBump(b => b + 1);
+            // Do not bump/remount the marks grid after each keystroke.
             setSv(true);
             setTimeout(() => setSv(false), 1500);
             delete cellTimers.current[timerKey];
         }, 350);
+    };
+    // Mobile-friendly sequential marks entry: Enter/Next focuses the next enabled marks cell.
+    const handlePbMarkKeyDown = (e) => {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        const grid = e.currentTarget.closest('[data-pb-marks-grid]');
+        if (!grid) return;
+        const inputs = Array.from(grid.querySelectorAll('input.mi:not(:disabled)'));
+        const current = inputs.indexOf(e.currentTarget);
+        if (current >= 0 && current < inputs.length - 1) {
+            const next = inputs[current + 1];
+            next.focus({ preventScroll: true });
+            next.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        }
     };
     const getValFor = (su, sid, partName) => {
         const key = partName ? pbMarksKey(examId, sc, ss, su.name, partName) : pbMarksKey(examId, sc, ss, su.name);
@@ -6537,14 +6551,14 @@ function PreboardEntry({ user, pbClasses, pbExams }) {
             React.createElement("div", { className: "alert alert-i", style: { marginBottom: '12px' } },
                 React.createElement("i", { className: "fas fa-info-circle" }),
                 subj.split ? `${subj.name} — ${subj.parts.map(p => `${p.name} /${p.max}`).join(' + ')} = /${pbSubjectMax(subj)}` : `${subj.name} — Max Marks: ${subj.max} • A = Absent`),
-            React.createElement("div", { key: `pbrows_${examId}_${subjName}_${pbBump}`, style: { display: 'grid', gap: '8px' } },
+            React.createElement("div", { "data-pb-marks-grid": "true", key: `pbrows_${examId}_${subjName}`, style: { display: 'grid', gap: '8px' } },
                 sts.map((s, i) => (React.createElement("div", { key: `${s.id}_${examId}_${subjName}`, style: { display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 12px', background: '#f8fafc', border: '1.5px solid #e2e8f0', borderRadius: '9px', flexWrap: 'wrap' } },
                     React.createElement("span", { style: { width: '22px', height: '22px', borderRadius: '50%', background: 'var(--navy)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '10px', fontWeight: '700', color: '#fff', flexShrink: 0 } }, i + 1),
                     React.createElement("span", { style: { flex: 1, fontSize: '12px', fontWeight: '600', minWidth: '110px' } }, s.name),
                     ['9','10','11','12'].includes(sc) && React.createElement("select", { className: "select", style: { width: '145px', fontSize: '11px' }, value: pbGetOptionalChoice(sc, s.id), disabled: !!pbGetOptionalChoice(sc, s.id), onChange: e => { const ok = pbSaveOptionalChoice(sc, s.id, e.target.value); if (!ok) alert('Optional subject is already locked for this student.'); setPbBump(b => b + 1); } }, React.createElement("option", { value: "" }, "Choose Painting / IT"), React.createElement("option", { value: "Painting" }, "Painting"), React.createElement("option", { value: "IT" }, "IT")),
                     subj.split ? subj.parts.map(p => (React.createElement("div", { key: p.name, style: { display: 'flex', alignItems: 'center', gap: '4px' } },
                         React.createElement("span", { style: { fontSize: '10px', color: '#64748b' } }, p.name),
-                        React.createElement("input", { className: "mi", disabled: PB_OPTIONAL_SUBJECTS.includes(subj.name) && pbGetOptionalChoice(sc, s.id) !== subj.name, defaultValue: getVal(s.id, p.name), onChange: e => setVal(s.id, e.target.value, p.name), placeholder: "--", style: { width: '42px' } })))) : (React.createElement("input", { className: "mi", disabled: PB_OPTIONAL_SUBJECTS.includes(subj.name) && pbGetOptionalChoice(sc, s.id) !== subj.name, defaultValue: getVal(s.id), onChange: e => setVal(s.id, e.target.value), placeholder: "--", style: { width: '50px' } }))))),
+                        React.createElement("input", { className: "mi", type: "text", inputMode: "decimal", enterKeyHint: "next", onKeyDown: handlePbMarkKeyDown, disabled: PB_OPTIONAL_SUBJECTS.includes(subj.name) && pbGetOptionalChoice(sc, s.id) !== subj.name, defaultValue: getVal(s.id, p.name), onChange: e => setVal(s.id, e.target.value, p.name), placeholder: "--", style: { width: '42px' } })))) : (React.createElement("input", { className: "mi", type: "text", inputMode: "decimal", enterKeyHint: "next", onKeyDown: handlePbMarkKeyDown, disabled: PB_OPTIONAL_SUBJECTS.includes(subj.name) && pbGetOptionalChoice(sc, s.id) !== subj.name, defaultValue: getVal(s.id), onChange: e => setVal(s.id, e.target.value), placeholder: "--", style: { width: '50px' } }))))),
                 sts.length === 0 && React.createElement("div", { className: "nodata" },
                     React.createElement("i", { className: "fas fa-user-graduate" }),
                     React.createElement("p", null, "Is class-section mein koi student nahi hai"))))) : (React.createElement("div", { className: "card" },
