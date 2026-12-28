@@ -2627,9 +2627,9 @@ function MonthlyCallingR248({ user }) {
     const current = event.target;
     if (event.key !== 'Enter' || !current || !current.matches ||
         !current.matches('input.mi') || current.disabled) return;
-    const grid = current.closest('[data-pb-marks-grid]') ||
-                 current.closest('.card') ||
-                 current.parentElement;
+    // Preboard already has its own Enter handler; avoid double-advancing it.
+    if (current.closest('[data-pb-marks-grid]')) return;
+    const grid = current.closest('.card') || current.parentElement;
     if (!grid) return;
     const inputs = Array.from(grid.querySelectorAll('input.mi:not(:disabled)'))
       .filter(input => input.getClientRects().length > 0);
