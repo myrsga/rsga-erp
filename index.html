@@ -13019,5 +13019,29 @@ document.getElementById('pwa-dismiss')?.addEventListener('click',()=>{document.g
   window.r56BuildA4Sheet=r56BuildA4Sheet;
 })();
 </script>
+<script>
+/* RSGA mobile marks entry: Enter advances to the next visible enabled marks cell. */
+(function installMobileMarksEnterNavigation(){
+  if (window.__rsgamarksEnterNavigationInstalled) return;
+  window.__rsgamarksEnterNavigationInstalled = true;
+  document.addEventListener('keydown', function(event){
+    const current = event.target;
+    if (event.key !== 'Enter' || !current || !current.matches ||
+        !current.matches('input.mi') || current.disabled) return;
+    if (current.closest('[data-pb-marks-grid]')) return;
+    const grid = current.closest('.card') || current.parentElement;
+    if (!grid) return;
+    const inputs = Array.from(grid.querySelectorAll('input.mi:not(:disabled)'))
+      .filter(input => input.getClientRects().length > 0);
+    const index = inputs.indexOf(current);
+    if (index < 0 || index >= inputs.length - 1) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const next = inputs[index + 1];
+    next.focus({ preventScroll: true });
+    next.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, true);
+})();
+</script>
 </body>
 </html>
