@@ -2613,40 +2613,6 @@ function MonthlyCallingR248({ user }) {
         <div class="stats"><div class="stat"><b>${stats.total}</b><span>Total Calls</span></div><div class="stat"><b>${stats.completed}</b><span>Completed</span></div><div class="stat"><b>${stats.pending}</b><span>Pending / Follow-up</span></div><div class="stat"><b>${stats.concerns}</b><span>Concern Cases</span></div></div>
         <table><thead><tr><th>S.No.</th><th>Student</th><th>Class</th><th>Parent</th><th>Date</th><th>Status</th><th>Concern</th><th>Positive Points</th><th>Concern Points</th><th>Parent Response</th><th>Action</th><th>Follow-up</th><th>Remarks</th></tr></thead><tbody>${rows}</tbody></table>
         <div class="foot">Generated from ERP • Monthly Parent Calling</div>
-<script src="js/modules/dashboard.js"><\/script>
-
-
-
-<script>
-/* RSGA mobile marks entry: keep the soft keyboard open and move to the
-   next enabled marks cell when Enter is pressed. Preboard's own grid
-   navigation is preserved; this covers the other marks modules. */
-(function installMobileMarksEnterNavigation(){
-  if (window.__rsgamarksEnterNavigationInstalled) return;
-  window.__rsgamarksEnterNavigationInstalled = true;
-  document.addEventListener('keydown', function(event){
-    const current = event.target;
-    if (event.key !== 'Enter' || !current || !current.matches ||
-        !current.matches('input.mi') || current.disabled) return;
-    // Preboard already has its own Enter handler; avoid double-advancing it.
-    if (current.closest('[data-pb-marks-grid]')) return;
-    const grid = current.closest('.card') || current.parentElement;
-    if (!grid) return;
-    const inputs = Array.from(grid.querySelectorAll('input.mi:not(:disabled)'))
-      .filter(input => input.getClientRects().length > 0);
-    const index = inputs.indexOf(current);
-    if (index < 0) return;
-    event.preventDefault();
-    event.stopPropagation();
-    if (index < inputs.length - 1) {
-      const next = inputs[index + 1];
-      next.focus({ preventScroll: true });
-      next.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    }
-  }, true);
-})();
-<\/script>
-
 </body></html>`);
         win.document.close();setTimeout(()=>{win.focus();win.print();},450);
     };
