@@ -6378,9 +6378,13 @@ function PreboardEntry({ user, pbClasses, pbExams }) {
         setSv(false);
         cellTimers.current[timerKey] = setTimeout(() => {
             DB.set(key, { ...DB.get(key, {}), [sid]: stored });
-            // Do not bump/remount the marks grid after each keystroke.
-            setSv(true);
-            setTimeout(() => setSv(false), 1500);
+            // Avoid React state updates while a marks input is focused: on some Android
+            // keyboards a render during IME composition can close/reopen the keyboard.
+            const active = document.activeElement;
+            if (!active || !active.matches || !active.matches('[data-pb-marks-grid] input.mi')) {
+                setSv(true);
+                setTimeout(() => setSv(false), 1500);
+            }
             delete cellTimers.current[timerKey];
         }, 350);
     };
@@ -6388,14 +6392,20 @@ function PreboardEntry({ user, pbClasses, pbExams }) {
     const handlePbMarkKeyDown = (e) => {
         if (e.key !== 'Enter') return;
         e.preventDefault();
-        const grid = e.currentTarget.closest('[data-pb-marks-grid]');
+        e.stopPropagation();
+        const currentInput = e.currentTarget;
+        const grid = currentInput.closest('[data-pb-marks-grid]');
         if (!grid) return;
-        const inputs = Array.from(grid.querySelectorAll('input.mi:not(:disabled)'));
-        const current = inputs.indexOf(e.currentTarget);
+        const inputs = Array.from(grid.querySelectorAll('input.mi:not(:disabled)'))
+            .filter(input => input.getClientRects().length > 0);
+        const current = inputs.indexOf(currentInput);
         if (current >= 0 && current < inputs.length - 1) {
             const next = inputs[current + 1];
-            next.focus({ preventScroll: true });
-            next.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+            // Defer focus until Android finishes the current IME key event.
+            requestAnimationFrame(() => {
+                next.focus({ preventScroll: true });
+                next.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+            });
         }
     };
     const getValFor = (su, sid, partName) => {
