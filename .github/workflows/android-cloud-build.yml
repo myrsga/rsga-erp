@@ -61,57 +61,14 @@ jobs:
           mkdir -p dist
 
           # Increase Android versionCode so this release updates the installed v15.1 app.
-          BUILD_FILE="$(find "$PROJECT/app" -maxdepth 1 -type f \\( -name 'build.gradle' -o -name 'build.gradle.kts' \\) | head -n 1)"
+          BUILD_FILE="$(find "$PROJECT/app" -maxdepth 1 -type f \( -name 'build.gradle' -o -name 'build.gradle.kts' \) | head -n 1)"
           test -n "$BUILD_FILE"
           python3 - "$BUILD_FILE" <<'PY'
           import pathlib, re, sys
           path = pathlib.Path(sys.argv[1])
           source = path.read_text()
-          source, code_count = re.subn(r'(\\bversionCode\\s*(?:=\\s*)?)\\d+', lambda m: m.group(1) + str(int(re.search(r'\\d+
-          for value in "$RSGA_SIGNING_KEY_BASE64" "$RSGA_STORE_PASSWORD" "$RSGA_KEY_ALIAS" "$RSGA_KEY_PASSWORD"; do
-            if [ -n "$value" ]; then ANY_SECRET=1; fi
-          done
-
-          if [ "$ANY_SECRET" -eq 0 ]; then
-            echo "Signing secrets are not configured. Building a DEBUG APK for compilation testing only."
-            gradle -p "$PROJECT" assembleDebug --no-daemon
-            cp "$PROJECT/app/build/outputs/apk/debug/app-debug.apk" dist/RSGA-ERP-debug-ONLY.apk
-            echo "BUILD_KIND=debug" >> "$GITHUB_ENV"
-          else
-            for name in RSGA_SIGNING_KEY_BASE64 RSGA_STORE_PASSWORD RSGA_KEY_ALIAS RSGA_KEY_PASSWORD; do
-              if [ -z "${!name}" ]; then
-                echo "Missing required GitHub Actions secret: $name" >&2
-                exit 1
-              fi
-            done
-
-            printf '%s' "$RSGA_SIGNING_KEY_BASE64" | base64 --decode > "$PROJECT/app/rsga-release.jks"
-            chmod 600 "$PROJECT/app/rsga-release.jks"
-            export RSGA_STORE_PASSWORD RSGA_KEY_ALIAS RSGA_KEY_PASSWORD
-
-            gradle -p "$PROJECT" assembleRelease --no-daemon
-            APK="$PROJECT/app/build/outputs/apk/release/app-release.apk"
-            test -s "$APK"
-
-            APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
-            test -n "$APKSIGNER"
-            "$APKSIGNER" verify --verbose --print-certs "$APK" | tee dist/signature-check.txt
-            grep -q '944dea6efb75356dc446e102a79e846d7da00cdeeb93d1064159d8d30f8eb08d' dist/signature-check.txt
-
-            cp "$APK" dist/RSGA-ERP-Latest.apk
-            echo "BUILD_KIND=signed-release" >> "$GITHUB_ENV"
-            rm -f "$PROJECT/app/rsga-release.jks"
-          fi
-
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: RSGA-ERP-${{ env.BUILD_KIND }}
-          path: dist/*.apk
-          if-no-files-found: error
-          retention-days: 14
-, m.group(0)).group()) + 1), source, count=1)
-          source, name_count = re.subn(r'(\\bversionName\\s*(?:=\\s*)?)(["\\\'])[^"\\\']+\\2', r'\\g<1>"15.2"', source, count=1)
+          source, code_count = re.subn(r'(\bversionCode\s*(?:=\s*)?)(\d+)', lambda m: m.group(1) + str(int(m.group(2)) + 1), source, count=1)
+          source, name_count = re.subn(r'(\bversionName\s*(?:=\s*)?)(["\'])[^"\']+\2', r'\g<1>"15.2"', source, count=1)
           if code_count != 1 or name_count != 1:
               raise SystemExit("Could not safely bump versionCode/versionName in " + str(path))
           path.write_text(source)
