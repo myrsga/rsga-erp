@@ -1,1 +1,1 @@
-Retry signed Android cloud build after user corrected repository signing password secrets.
+Build latest main index.html (commit c16315e) as signed RSGA ERP APK v15.2. Verify the existing release signing certificate before publishing.
